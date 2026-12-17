@@ -10,7 +10,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/brand.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -18,10 +18,11 @@
 <header class="appbar">
   <div class="in">
     <div class="brand">
-      <div class="mark" aria-hidden="true">R$</div>
       <div>
+        <div class="eyebrow">Econet · Departamento Jurídico · Programa de aquisição de imóveis</div>
         <h1>Simulador de Financiamento Imobiliário</h1>
-        <p>Obra com correção pelo INCC, financiamento pós-chaves em Price ou SAC e balões · <span data-versao>Versão</span></p>
+        <p class="sub">Fase de obra corrigida pelo INCC, financiamento pós-chaves em Price ou SAC, balões, encargos e CET, com cadastro e geração de contratos.</p>
+        <p class="sub2"><span>Lei 9.514/1997, art. 5º, § 2º</span><span>Lei 4.591/1964, arts. 35-A e 43-A</span><span>Lei 10.931/2004, art. 46</span><span>Decreto 22.626/1933</span><span>Lei 14.905/2024</span><span data-versao>Versão</span></p>
       </div>
     </div>
     <nav class="actions" aria-label="Ações">
@@ -35,11 +36,13 @@
     </nav>
   </div>
 </header>
+<div class="ribbon"><div class="wrap" id="ribbon"></div></div>
 
 <main class="wrap">
   <div id="registro" class="registro" hidden></div>
   <div class="grid">
-    <div class="stack" id="entradas">
+    <div class="stack params" id="entradas">
+      <div class="params-hd">Parâmetros <span id="params-hint"></span></div>
       <section class="card" aria-labelledby="t-imovel">
         <h2 id="t-imovel"><span class="step">1</span>Imóvel e entrada</h2>
         <div class="fields">

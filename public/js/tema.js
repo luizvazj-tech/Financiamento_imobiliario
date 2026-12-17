@@ -15,7 +15,7 @@ export function aplicarTema(t) {
 }
 
 export function iniciarTema() {
-  const nav = document.querySelector('.appbar .in');
+  const nav = document.querySelector('.appbar .actions');
   if (nav && !nav.querySelector('.tema-sw')) {
     const sw = document.createElement('div');
     sw.className = 'tema-sw';

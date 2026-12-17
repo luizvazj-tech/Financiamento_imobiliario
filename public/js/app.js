@@ -283,7 +283,7 @@ function calcular() {
   for (const b of rg.bloqueios) html += `<div class="alert no-print"><strong>O contrato não poderá ser gerado com estes parâmetros.</strong>${b}</div>`;
 
   // Premissas (aparece na impressão)
-  html += `<section class="card print-only"><h2>Premissas da simulação</h2><div class="tablewrap"><table><tbody>
+  html += `<section class="card" data-aba="premissas"><h2>Premissas da simulação</h2><div class="tablewrap"><table><tbody>
     <tr><td>Instrumento</td><td>${INSTRUMENTOS[S.instrumento]?.nome || ''}</td></tr>
     <tr><td>Preço na data-base (${rotuloMes(S.dataBase, 0)})</td><td>${R(S.valor)}</td></tr>
     <tr><td>Entrada / sinal</td><td>${R(S.sinal)}</td></tr>
@@ -313,7 +313,7 @@ function calcular() {
   }
 
   if (temObra) {
-    html += `<div class="group-title">Fase de obra</div><div class="tiles">
+    html += `<div class="group-title" data-aba="obra">Fase de obra</div><div class="tiles" data-aba="obra">
       <div class="tile obra"><div class="k">INCC acumulado até as chaves</div><div class="v">${pct.format((obra.fator - 1) * 100)}%</div><div class="s">fator ${fat.format(obra.fator)}</div></div>
       <div class="tile obra"><div class="k">Pago durante a obra</div><div class="v">${R(obra.pagoCorrigido)}</div><div class="s">${R(obra.pagoBase)} em valores da data-base</div></div>
       <div class="tile obra"><div class="k">Custo do INCC</div><div class="v">${R(obra.custoIncc)}</div><div class="s">sobre os pagamentos e o saldo das chaves</div></div>
@@ -322,7 +322,7 @@ function calcular() {
   }
 
   if (P > 0.005) {
-    html += `<div class="group-title">Financiamento pós-chaves</div><div class="tiles">
+    html += `<div class="group-title" data-aba="resumo">Financiamento pós-chaves</div><div class="tiles" data-aba="resumo">
       <div class="tile"><div class="k">Valor financiado</div><div class="v">${R(P)}</div><div class="s">${temObra ? 'saldo corrigido nas chaves' : R(S.valor) + ' menos ' + R(S.sinal)}</div></div>
       <div class="tile main"><div class="k">Primeira parcela</div><div class="v">${R(fin.primeira)}</div><div class="s">${S.sistema === 'price' ? 'Tabela Price' : 'SAC, decrescente'}${S.correcaoPos ? ', corrigida' : ''}</div></div>
       <div class="tile"><div class="k">Parcela no fim do prazo</div><div class="v">${R(fin.fim)}</div><div class="s">${S.sistema === 'price' ? 'após balões que reduzem a parcela' : 'última parcela cheia'}</div></div>
@@ -335,19 +335,19 @@ function calcular() {
     </div>`;
   }
 
-  html += `<div class="group-title">Visão geral</div><div class="tiles">
+  html += `<div class="group-title" data-aba="resumo">Visão geral</div><div class="tiles" data-aba="resumo">
     <div class="tile main"><div class="k">Custo total do imóvel</div><div class="v">${R(r.custoTotal)}</div><div class="s">entrada + obra + parcelas + balões</div></div>
     <div class="tile"><div class="k">Acréscimo sobre o preço</div><div class="v">${R(r.custoTotal - S.valor)}</div><div class="s">${pct.format((r.custoTotal / S.valor - 1) * 100)}% sobre ${R(S.valor)}</div></div>
     <div class="tile"><div class="k">Quitação prevista</div><div class="v">${rotuloMes(S.dataBase, obra.meses + fin.meses)}</div><div class="s">${anosMeses(obra.meses + fin.meses)} após a data-base</div></div>
   </div>`;
 
-  html += `<section class="card"><h2>Saldo devedor ao longo do tempo</h2>
+  html += `<section class="card" data-aba="resumo"><h2>Saldo devedor ao longo do tempo</h2>
     ${grafico(r)}
     <div class="legend">${temObra ? '<span><i class="ob"></i>Obra (corrigido pelo INCC)</span>' : ''}<span><i></i>Com balões</span><span><i class="sem"></i>Sem balões</span><span><b></b>Mês de balão</span></div>
   </section>`;
 
   if (P > 0.005) {
-    html += `<section class="card"><h2>Financiamento com e sem balões</h2>
+    html += `<section class="card" data-aba="resumo"><h2>Financiamento com e sem balões</h2>
       <div class="tablewrap"><table>
         <thead><tr><th></th><th>Sem balões</th><th>Com balões</th><th>Diferença</th></tr></thead>
         <tbody>
@@ -363,7 +363,7 @@ function calcular() {
 
   if (temObra) {
     const linhas = obra.rows.map((o) => `<tr class="${o.balao > 0 ? 'balao-row' : ''}${o.conhecido ? '' : ' proj'}"><td>${o.t}</td><td>${rotuloMes(S.dataBase, o.t)}</td><td class="idx">${pct4.format(o.indice * 100)}%${o.conhecido ? '' : '*'}</td><td>${fat.format(o.fator)}</td><td>${o.parcela > 0 ? R(o.parcela) : '—'}</td><td>${o.balao > 0 ? R(o.balao) : '—'}</td><td>${R(o.saldo)}</td></tr>`).join('');
-    html += `<section class="card"><details><summary><h2>Memória de cálculo da obra (${obra.meses} meses)</h2></summary>
+    html += `<section class="card" data-aba="obra"><details open><summary><h2>Memória de cálculo da obra (${obra.meses} meses)</h2></summary>
       <div class="scroll"><table>
         <thead><tr><th>Mês</th><th>Competência</th><th>INCC</th><th>Fator acumulado</th><th>Parcela corrigida</th><th>Balão corrigido</th><th>Saldo corrigido</th></tr></thead>
         <tbody>${linhas}</tbody></table></div>
@@ -375,7 +375,7 @@ function calcular() {
   if (P > 0.005) {
     const off = obra.meses;
     const linhas = fin.rows.map((o) => `<tr class="${o.balao > 0 ? 'balao-row' : ''}"><td>${o.t}</td><td>${rotuloMes(S.dataBase, off + o.t)}</td>${S.correcaoPos ? `<td>${R(o.correcao)}</td>` : ''}<td>${R(o.parcela)}</td><td>${R(o.juros)}</td><td>${R(o.amort)}</td>${temEnc ? `<td>${R(o.seguro)}</td><td>${R(o.adm)}</td><td><strong>${R(o.total)}</strong></td>` : ''}<td>${o.balao > 0 ? R(o.balao) : '—'}</td><td>${R(o.saldo)}</td></tr>`).join('');
-    html += `<section class="card"><details><summary><h2>Tabela do financiamento (${fin.meses} parcelas)</h2></summary>
+    html += `<section class="card" data-aba="financiamento"><details open><summary><h2>Tabela do financiamento (${fin.meses} parcelas)</h2></summary>
       <div class="scroll"><table>
         <thead><tr><th>Parcela</th><th>Competência</th>${S.correcaoPos ? '<th>Correção</th>' : ''}<th>${temEnc ? 'Amort. + juros' : 'Valor pago'}</th><th>Juros</th><th>Amortização</th>${temEnc ? '<th>Seguros</th><th>Taxa adm.</th><th>Prestação total</th>' : ''}<th>Balão</th><th>Saldo devedor</th></tr></thead>
         <tbody>${linhas}</tbody></table></div>
@@ -384,9 +384,69 @@ function calcular() {
   }
 
   html += `<p class="emissao">Sistema simulador, versão ${VERSAO}. Simulação${reg ? ' nº ' + numeroSim(reg.numero) : ''} emitida em ${new Date().toLocaleString('pt-BR')}${usuario ? ' por ' + esc(usuario.nome) : ''}. Valores estimados com base nos índices informados.</p>`;
-  html += `<p class="notes">Metodologia: na obra, o saldo do preço (preço menos sinal) é mantido em valores da data-base e atualizado pelo fator acumulado do INCC; cada parcela ou balão de obra é pago pelo valor da data-base multiplicado pelo fator do mês do pagamento, sem defasagem de índice. Após as chaves, o saldo corrigido é financiado com juros compostos e taxa mensal constante; havendo correção monetária, o saldo é atualizado antes dos juros e a prestação é corrigida pelo mesmo índice. O balão abate o saldo depois dos juros do mês. ${nConhecidos ? 'Os índices publicados informados devem ser conferidos com a série oficial da FGV IBRE.' : ''} Simulação para estudo: o contrato assinado prevalece, inclusive quanto ao índice, à defasagem e ao termo final da correção.</p>`;
+  html += `<p class="notes" data-aba="premissas">Metodologia: na obra, o saldo do preço (preço menos sinal) é mantido em valores da data-base e atualizado pelo fator acumulado do INCC; cada parcela ou balão de obra é pago pelo valor da data-base multiplicado pelo fator do mês do pagamento, sem defasagem de índice. Após as chaves, o saldo corrigido é financiado com juros compostos e taxa mensal constante; havendo correção monetária, o saldo é atualizado antes dos juros e a prestação é corrigida pelo mesmo índice. O balão abate o saldo depois dos juros do mês. ${nConhecidos ? 'Os índices publicados informados devem ser conferidos com a série oficial da FGV IBRE.' : ''} Simulação para estudo: o contrato assinado prevalece, inclusive quanto ao índice, à defasagem e ao termo final da correção.</p>`;
 
   out.innerHTML = html;
+  montarAbas(out, temObra, P > 0.005);
+  ribbon(r, temEnc);
+}
+
+/* ---------- abas de resultados e faixa de indicadores ---------- */
+let abaAtual = 'resumo';
+const ABAS = [
+  ['resumo', 'Resumo', 'Visão geral do custo, das parcelas e do saldo devedor.'],
+  ['obra', 'Obra e INCC', 'Correção mensal pelo INCC da data-base até a entrega das chaves.'],
+  ['financiamento', 'Financiamento', 'Prestações mês a mês após a entrega das chaves.'],
+  ['premissas', 'Premissas e metodologia', 'Dados informados e critérios de cálculo.'],
+];
+function montarAbas(out, temObra, temFin) {
+  const disponiveis = ABAS.filter(([id]) => (id !== 'obra' || temObra) && (id !== 'financiamento' || temFin));
+  if (!disponiveis.some(([id]) => id === abaAtual)) abaAtual = 'resumo';
+  const nav = document.createElement('div');
+  nav.className = 'tabs-res';
+  nav.setAttribute('role', 'tablist');
+  nav.innerHTML = disponiveis.map(([id, nome]) => `<button type="button" role="tab" data-aba-btn="${id}" aria-selected="${id === abaAtual}">${nome}</button>`).join('');
+  const panes = {};
+  for (const [id, nome, lead] of disponiveis) {
+    const pane = document.createElement('div');
+    pane.className = 'pane';
+    pane.dataset.pane = id;
+    pane.hidden = id !== abaAtual;
+    pane.innerHTML = `<h2>${nome}</h2><p class="lead">${lead}</p>`;
+    panes[id] = pane;
+  }
+  const emissao = out.querySelector('.emissao');
+  for (const el of [...out.querySelectorAll('[data-aba]')]) (panes[el.dataset.aba] || panes.resumo).appendChild(el);
+  out.appendChild(nav);
+  for (const [id] of disponiveis) out.appendChild(panes[id]);
+  if (emissao) out.appendChild(emissao);
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-aba-btn]');
+    if (!b) return;
+    abaAtual = b.dataset.abaBtn;
+    nav.querySelectorAll('[data-aba-btn]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    out.querySelectorAll('.pane').forEach((x) => { x.hidden = x.dataset.pane !== abaAtual; });
+  });
+}
+
+function ribbon(r, temEnc) {
+  const el = $('ribbon');
+  if (!el) return;
+  const chips = [
+    ['Preço', R(S.valor)],
+    ['Entrada', R(S.sinal)],
+  ];
+  if (r.obra.meses) chips.push(['Saldo nas chaves', R(r.P) + ' · ' + rotuloMes(S.dataBase, r.obra.meses)]);
+  else chips.push(['Valor financiado', R(r.P)]);
+  if (r.P > 0.005) {
+    chips.push(['1ª prestação', R(temEnc ? r.fin.primeiraTotal : r.fin.primeira)]);
+    chips.push(['Prazo', `${r.fin.meses} meses · ${S.sistema === 'price' ? 'Price' : 'SAC'}`]);
+    chips.push(['CET', pct.format(mensalParaAnual(r.fin.cet) * 100) + '% a.a.']);
+  }
+  chips.push(['Instrumento', INSTRUMENTOS[S.instrumento]?.curto || '']);
+  chips.push(['Custo total', R(r.custoTotal)]);
+  el.innerHTML = chips.map(([k, v], i) => `<span${i === chips.length - 1 ? ' class="dest"' : ''}><b>${k}:</b> ${esc(v)}</span>`).join('');
+  $('params-hint').textContent = INSTRUMENTOS[S.instrumento]?.curto || '';
 }
 
 /* ---------- CSV ---------- */

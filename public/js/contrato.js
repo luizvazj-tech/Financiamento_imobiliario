@@ -1,6 +1,7 @@
 import { api, esc, numeroSim, usuarioAtual } from './api.js';
 import { gerarContrato, OPCOES_LACUNA as OPCOES } from './modelos.js';
 import { mostrarVersao } from './versao.js';
+import { marcar, processando } from './estado.js';
 
 const $ = (id) => document.getElementById(id);
 const n = parseInt(new URLSearchParams(location.search).get('n'), 10);
@@ -46,6 +47,7 @@ function abrirCampos() {
 function marcarAlterado() {
   const algum = [...document.querySelectorAll('.campo-lacuna')].some((i) => i.value.trim());
   $('bt-salvar').hidden = !algum;
+  marcar($('bt-salvar'), algum ? 'pendente' : null, algum ? 'Há campos preenchidos ainda não gravados' : '');
 }
 
 async function salvar() {
@@ -55,23 +57,23 @@ async function salvar() {
   const s = dados.simulacao;
   const sec = { participante: { ...(s.participante || {}) }, imovel: { ...(s.imovel || {}) }, contrato: { ...(s.contrato || {}) }, credor: {} };
   for (const [k, v] of Object.entries(valores)) { const [a, b] = k.split('.'); sec[a][b] = v; }
-  $('bt-salvar').disabled = true;
   try {
-    if (Object.keys(sec.credor).length) {
-      const c = await api('GET', '/api/config/credor');
-      await api('PUT', '/api/config/credor', { ...c, ...sec.credor });
-    }
-    if (Object.keys(valores).some((k) => !k.startsWith('credor.'))) {
-      if (!sec.participante.nome) throw new Error('Preencha o nome do participante.');
-      await api('PUT', `/api/simulacoes/${n}`, { titulo: s.titulo, participante: sec.participante, imovel: sec.imovel, contrato: sec.contrato });
-    }
+    await processando($('bt-salvar'), async () => {
+      if (Object.keys(sec.credor).length) {
+        const c = await api('GET', '/api/config/credor');
+        await api('PUT', '/api/config/credor', { ...c, ...sec.credor });
+      }
+      if (Object.keys(valores).some((k) => !k.startsWith('credor.'))) {
+        if (!sec.participante.nome) throw new Error('Preencha o nome do participante.');
+        await api('PUT', `/api/simulacoes/${n}`, { titulo: s.titulo, participante: sec.participante, imovel: sec.imovel, contrato: sec.contrato });
+      }
+      await iniciar();
+    });
     $('bt-salvar').hidden = true;
-    await iniciar();
+    marcar($('bt-salvar'), null);
     aviso(`Campos gravados no cadastro da simulação nº ${numeroSim(n)}.`);
   } catch (e) {
     aviso(e.message, true);
-  } finally {
-    $('bt-salvar').disabled = false;
   }
 }
 

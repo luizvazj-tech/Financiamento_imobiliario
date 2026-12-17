@@ -2,6 +2,7 @@ import { simularTudo, lerIndices, mensalParaAnual, entradasDeParametros, taxaMen
 import { aplicarRegras, INSTRUMENTOS, TETO_CONFISSAO_PADRAO } from './regras.js';
 import { api, usuarioAtual, formatarCpf, numeroSim } from './api.js';
 import { gerarContrato, OPCOES_LACUNA } from './modelos.js';
+import { marcar, processando } from './estado.js';
 import { VERSAO, ICONES, mostrarVersao } from './versao.js';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -33,7 +34,10 @@ let ultimo = null;
 let teto = TETO_CONFISSAO_PADRAO;
 let usuario = null;
 let credorDados = null;  // dados do credor (Garbosa) usados na minuta
-let rascunho = {};      // campos da minuta editados na aba "Dados do contrato" e ainda não gravados
+let rascunho = {};
+let pendMinuta = null;  // nº de campos vazios da minuta (null = aba indisponível)
+let alterado = false;    // parâmetros mudaram desde a última gravação no cadastro
+let salvoNav = false, linkCopiado = false;      // campos da minuta editados na aba "Dados do contrato" e ainda não gravados
 let reg = null; // registro do cadastro carregado (número, participante, imóvel)
 
 const CAMPOS_NUM = ['valor', 'sinal', 'mesesObra', 'inccProjetado', 'parcelaObra', 'qtdParcelasObra', 'taxa', 'prazo', 'correcaoPos', 'taxaAdm', 'valorAvaliacao', 'mip', 'dfi'];
@@ -389,10 +393,12 @@ function calcular() {
   html += `<p class="emissao">Sistema simulador, versão ${VERSAO}. Simulação${reg ? ' nº ' + numeroSim(reg.numero) : ''} emitida em ${new Date().toLocaleString('pt-BR')}${usuario ? ' por ' + esc(usuario.nome) : ''}. Valores estimados com base nos índices informados.</p>`;
   html += `<p class="notes" data-aba="premissas">Metodologia: na obra, o saldo do preço (preço menos sinal) é mantido em valores da data-base e atualizado pelo fator acumulado do INCC; cada parcela ou balão de obra é pago pelo valor da data-base multiplicado pelo fator do mês do pagamento, sem defasagem de índice. Após as chaves, o saldo corrigido é financiado com juros compostos e taxa mensal constante; havendo correção monetária, o saldo é atualizado antes dos juros e a prestação é corrigida pelo mesmo índice. O balão abate o saldo depois dos juros do mês. ${nConhecidos ? 'Os índices publicados informados devem ser conferidos com a série oficial da FGV IBRE.' : ''} Simulação para estudo: o contrato assinado prevalece, inclusive quanto ao índice, à defasagem e ao termo final da correção.</p>`;
 
+  pendMinuta = null;
   if (usuario) html += `<section class="no-print" data-aba="contrato">${painelContrato(rg)}</section>`;
   out.innerHTML = html;
   montarAbas(out, temObra, P > 0.005);
   ribbon(r, temEnc);
+  estadoMenus();
 }
 
 /* ---------- abas de resultados e faixa de indicadores ---------- */
@@ -401,7 +407,7 @@ const ABAS = [
   ['resumo', 'Resumo', 'Visão geral do custo, das parcelas e do saldo devedor.'],
   ['obra', 'Obra e INCC', 'Correção mensal pelo INCC da data-base até a entrega das chaves.'],
   ['financiamento', 'Financiamento', 'Prestações mês a mês após a entrega das chaves.'],
-  ['premissas', 'Premissas e metodologia', 'Dados informados e critérios de cálculo.'],
+  ['premissas', 'Premissas e metodologia', 'Dados informados e critérios de cálculo.', 'Premissas'],
   ['contrato', 'Dados do contrato', 'Campos exigidos pela minuta do instrumento escolhido. A lista muda conforme o instrumento, o sistema de amortização, o tipo de unidade e o estado civil.'],
 ];
 function montarAbas(out, temObra, temFin) {
@@ -410,7 +416,12 @@ function montarAbas(out, temObra, temFin) {
   const nav = document.createElement('div');
   nav.className = 'tabs-res';
   nav.setAttribute('role', 'tablist');
-  nav.innerHTML = disponiveis.map(([id, nome]) => `<button type="button" role="tab" data-aba-btn="${id}" aria-selected="${id === abaAtual}">${nome}</button>`).join('');
+  const selo = (id) => {
+    if (id !== 'contrato' || pendMinuta == null) return '';
+    return pendMinuta ? ` data-estado="pendente" title="${pendMinuta} campo(s) da minuta a preencher"` : ' data-estado="ok" title="Todos os campos da minuta preenchidos"';
+  };
+  nav.innerHTML = disponiveis.map(([id, nome, , curto]) => `<button type="button" role="tab" data-aba-btn="${id}" aria-selected="${id === abaAtual}"${selo(id)}>${curto || nome}${id === 'contrato' && pendMinuta ? ` <span class="qtd">${pendMinuta}</span>` : ''}</button>`).join('')
+;
   const panes = {};
   for (const [id, nome, lead] of disponiveis) {
     const pane = document.createElement('div');
@@ -493,11 +504,24 @@ function salvarAtual() {
   const l = lerSalvas();
   l.unshift({ nome: nome.slice(0, 120), em: Date.now(), dados: clone(S) });
   gravarSalvas(l.slice(0, 50));
+  salvoNav = true; if (!reg) alterado = false; estadoMenus();
   toast('Simulação salva neste navegador.');
 }
 
 /* ---------- eventos ---------- */
-function aposMudanca() { calcular(); persistir(); }
+function aposMudanca() { alterado = true; linkCopiado = false; calcular(); persistir(); }
+
+/** Selos dos menus do alto: ✓ gravado, ● alterações não gravadas. */
+function estadoMenus() {
+  const cad = $('bt-cadastrar');
+  if (cad && cad.dataset.estado !== 'proc') {
+    if (!reg) marcar(cad, null, 'Gravar esta simulação no cadastro, com número');
+    else if (alterado) marcar(cad, 'pendente', `Há alterações não gravadas na simulação nº ${numeroSim(reg.numero)}`);
+    else marcar(cad, 'ok', `Gravada no cadastro como nº ${numeroSim(reg.numero)}`);
+  }
+  marcar($('bt-salvar'), salvoNav ? (alterado ? 'pendente' : 'ok') : null);
+  marcar($('bt-link'), linkCopiado ? 'ok' : null);
+}
 function onBalao(lista, rerender) {
   return (e) => {
     const t = e.target, k = t.getAttribute('data-k'), f = t.getAttribute('data-f');
@@ -567,14 +591,15 @@ async function iniciar() {
   });
   $('bt-link').addEventListener('click', async () => {
     const url = location.origin + location.pathname + '#s=' + codificar(S);
-    try { await navigator.clipboard.writeText(url); toast('Link da simulação copiado.'); }
+    try { await navigator.clipboard.writeText(url); linkCopiado = true; estadoMenus(); toast('Link da simulação copiado.'); }
     catch { prompt('Copie o link da simulação:', url); }
   });
-  $('bt-imprimir').addEventListener('click', () => {
+  $('bt-imprimir').addEventListener('click', () => processando($('bt-imprimir'), async () => {
     calcular();
     document.querySelectorAll('#resultado details').forEach((d) => { d.open = true; });
+    await new Promise((r) => setTimeout(r, 120));
     window.print();
-  });
+  }));
   window.addEventListener('beforeprint', () => document.querySelectorAll('#resultado details').forEach((d) => { d.open = true; }));
   $('bt-exemplo').addEventListener('click', () => {
     if (!confirm('Substituir os dados atuais pelo exemplo?')) return;
@@ -611,8 +636,9 @@ async function atualizarRegistro() {
   if (!reg) return;
   lerEntradas();
   try {
-    reg = await api('PUT', '/api/simulacoes/' + reg.numero, { titulo: reg.titulo, participante: reg.participante, imovel: reg.imovel, contrato: reg.contrato, parametros: clone(S) });
-    mostrarRegistro();
+    reg = await processando($('bt-atualizar'), () => processando($('bt-cadastrar'), () => api('PUT', '/api/simulacoes/' + reg.numero, { titulo: reg.titulo, participante: reg.participante, imovel: reg.imovel, contrato: reg.contrato, parametros: clone(S) })));
+    alterado = false;
+    mostrarRegistro(); estadoMenus();
     toast(`Simulação nº ${numeroSim(reg.numero)} atualizada.`);
   } catch (e) { toast(e.message); }
 }
@@ -644,6 +670,7 @@ function painelContrato(rg) {
     g = gerarContrato({ sim: { numero: reg?.numero || 0, titulo: reg?.titulo, parametros: clone(S), participante: d.participante, imovel: d.imovel, contrato: d.contrato }, credor: d.credor, teto });
   } catch (e) { return `<div class="alert"><strong>Não foi possível montar os campos da minuta.</strong>${esc(e.message)}</div>`; }
   const admin = usuario?.papel === 'admin';
+  pendMinuta = g.pendencias.length;
   const falta = new Set(g.pendencias);
   let h = `<p class="lead" style="margin-top:0"><strong>${esc(g.titulo)}.</strong> ${g.pendencias.length ? `${g.pendencias.length} campo(s) ainda vazio(s), destacados abaixo.` : 'Todos os campos da minuta estão preenchidos.'} Ao salvar, os dados vão para o cadastro${reg ? ` da simulação nº ${numeroSim(reg.numero)}` : ' e a simulação recebe um número'}.</p>`;
   if (rg.bloqueios.length) h += `<div class="alert"><strong>O contrato só poderá ser gerado depois de corrigidos os parâmetros.</strong>${rg.bloqueios.join(' ')}</div>`;
@@ -677,10 +704,13 @@ async function salvarMinuta() {
   const credorAlterado = Object.keys(rascunho).some((k) => k.startsWith('credor.'));
   if (!String(d.participante.nome || '').trim()) { toast('Informe o nome do participante.'); return; }
   try {
-    if (credorAlterado && usuario?.papel === 'admin') credorDados = await api('PUT', '/api/config/credor', d.credor);
     const corpo = { titulo: reg?.titulo || '', participante: d.participante, imovel: d.imovel, contrato: d.contrato, parametros: clone(S) };
-    reg = reg ? await api('PUT', '/api/simulacoes/' + reg.numero, corpo) : await api('POST', '/api/simulacoes', corpo);
+    await processando($('bt-salvar-minuta'), () => processando($('bt-cadastrar'), async () => {
+      if (credorAlterado && usuario?.papel === 'admin') credorDados = await api('PUT', '/api/config/credor', d.credor);
+      reg = reg ? await api('PUT', '/api/simulacoes/' + reg.numero, corpo) : await api('POST', '/api/simulacoes', corpo);
+    }));
     rascunho = {};
+    alterado = false;
     history.replaceState(null, '', location.pathname + '?n=' + reg.numero);
     mostrarRegistro();
     calcular();
@@ -714,6 +744,7 @@ async function conectarServidor() {
     try {
       reg = await api('GET', '/api/simulacoes/' + n);
       S = normalizar(reg.parametros);
+      alterado = false;
       preencher(); calcular();
       mostrarRegistro();
     } catch (e) { toast(e.message); }
@@ -741,9 +772,10 @@ async function salvarCadastro(e) {
   for (const c of CAMPOS_I) corpo.imovel[c] = $('i-' + c).value;
   for (const c of CAMPOS_K) corpo.contrato[c] = $('k-' + c).value;
   try {
-    reg = reg ? await api('PUT', '/api/simulacoes/' + reg.numero, corpo) : await api('POST', '/api/simulacoes', corpo);
+    reg = await processando($('cad-salvar'), () => processando($('bt-cadastrar'), () => (reg ? api('PUT', '/api/simulacoes/' + reg.numero, corpo) : api('POST', '/api/simulacoes', corpo))));
+    alterado = false;
     history.replaceState(null, '', location.pathname + '?n=' + reg.numero);
-    mostrarRegistro();
+    mostrarRegistro(); calcular();
     $('dlg-cadastro').close();
     toast(`Simulação nº ${numeroSim(reg.numero)} salva no cadastro.`);
   } catch (err) {

@@ -33,6 +33,44 @@ let usuario = null;
 let reg = null; // registro do cadastro carregado (número, participante, imóvel)
 
 const CAMPOS_NUM = ['valor', 'sinal', 'mesesObra', 'inccProjetado', 'parcelaObra', 'qtdParcelasObra', 'taxa', 'prazo', 'correcaoPos'];
+const CAMPOS_MOEDA = new Set(['valor', 'sinal', 'parcelaObra']);
+const CAMPOS_PCT = new Set(['inccProjetado', 'taxa', 'correcaoPos']);
+
+/* ---------- formato brasileiro nos campos (R$, ponto de milhar, vírgula decimal) ---------- */
+const brlCampo = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const moedaTexto = (v) => brlCampo.format(+v || 0).replace(/\u00a0/g, ' ');
+const pctTexto = (v) => (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+/** "R$ 1.234,56" → 1234.56 */
+function lerMoeda(txt) { const d = String(txt || '').replace(/\D/g, ''); return d ? +d / 100 : 0; }
+/** "0,99" ou "0.99" ou "1.234,5" → número */
+function lerPct(txt) {
+  let t = String(txt || '').replace(/[%\s]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const v = parseFloat(t);
+  return Number.isFinite(v) ? v : 0;
+}
+/** Máscara de moeda ao digitar: os dígitos entram pela direita (centavos). */
+function mascararMoeda(el) {
+  const d = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 13);
+  el.value = d ? moedaTexto(+d / 100) : '';
+  el.setSelectionRange?.(el.value.length, el.value.length);
+}
+/** Percentual: aceita apenas dígitos e uma vírgula (o ponto vira vírgula). */
+function mascararPct(el) {
+  let v = el.value.replace(/\./g, ',').replace(/[^\d,-]/g, '');
+  const i = v.indexOf(',');
+  if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/,/g, '').slice(0, 4);
+  el.value = v;
+}
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.classList?.contains('moeda')) mascararMoeda(el);
+  else if (el.classList?.contains('pct')) mascararPct(el);
+}, true);
+document.addEventListener('blur', (e) => {
+  const el = e.target;
+  if (el.classList?.contains('pct') && el.value !== '') el.value = pctTexto(lerPct(el.value));
+}, true);
 
 /* ---------- utilidades de data ---------- */
 function somaMes(ym, k) {
@@ -86,7 +124,7 @@ function toast(msg) {
 
 /* ---------- formulário ---------- */
 function preencher() {
-  for (const k of CAMPOS_NUM) $(k).value = S[k];
+  for (const k of CAMPOS_NUM) $(k).value = CAMPOS_MOEDA.has(k) ? moedaTexto(S[k]) : CAMPOS_PCT.has(k) ? pctTexto(S[k]) : S[k];
   $('dataBase').value = S.dataBase;
   $('inccConhecidos').value = S.inccConhecidos;
   $('sistema').value = S.sistema;
@@ -95,7 +133,7 @@ function preencher() {
   renderBaloesObra();
 }
 function lerEntradas() {
-  for (const k of CAMPOS_NUM) S[k] = +$(k).value || 0;
+  for (const k of CAMPOS_NUM) S[k] = CAMPOS_MOEDA.has(k) ? lerMoeda($(k).value) : CAMPOS_PCT.has(k) ? lerPct($(k).value) : (+$(k).value || 0);
   S.valor = Math.max(S.valor, 0);
   S.sinal = Math.max(S.sinal, 0);
   S.mesesObra = Math.min(Math.max(Math.floor(S.mesesObra), 0), 120);
@@ -135,7 +173,7 @@ function htmlBalao(b, k, obra) {
     <div class="balao${obra ? ' obra' : ''}">
       <div class="top-row"><span>${titulo} ${k + 1}</span><button type="button" class="btn small danger" data-del="${k}" aria-label="Remover ${titulo.toLowerCase()} ${k + 1}">Remover</button></div>
       <div class="field"><label for="${p}m${k}">${mesLabel}</label><input id="${p}m${k}" data-k="${k}" data-f="mes" type="number" min="1" step="1" inputmode="numeric" value="${+b.mes || 1}"></div>
-      <div class="field"><label for="${p}v${k}">Valor (R$)${obra ? ', na data-base' : ''}</label><input id="${p}v${k}" data-k="${k}" data-f="valor" type="number" min="0" step="500" inputmode="decimal" value="${+b.valor || 0}"></div>
+      <div class="field"><label for="${p}v${k}">Valor (R$)${obra ? ', na data-base' : ''}</label><input id="${p}v${k}" data-k="${k}" data-f="valor" type="text" class="moeda" inputmode="numeric" autocomplete="off" value="${moedaTexto(+b.valor || 0)}"></div>
       <div class="field"><label for="${p}r${k}">Repetir a cada (meses)</label><input id="${p}r${k}" data-k="${k}" data-f="rep" type="number" min="0" step="1" inputmode="numeric" value="${+b.rep || 0}"><span class="hint">0 = só uma vez</span></div>
       ${modo}
     </div>`;
@@ -390,7 +428,7 @@ function onBalao(lista, rerender) {
   return (e) => {
     const t = e.target, k = t.getAttribute('data-k'), f = t.getAttribute('data-f');
     if (k !== null && f) {
-      S[lista][+k][f] = f === 'modo' ? t.value : (+t.value || 0);
+      S[lista][+k][f] = f === 'modo' ? t.value : f === 'valor' ? lerMoeda(t.value) : (+t.value || 0);
       aposMudanca();
     }
   };

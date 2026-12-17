@@ -43,8 +43,8 @@
       <section class="card" aria-labelledby="t-imovel">
         <h2 id="t-imovel"><span class="step">1</span>Imóvel e entrada</h2>
         <div class="fields">
-          <div class="field full"><label for="valor">Preço do imóvel na data-base (R$)</label><input id="valor" type="number" inputmode="decimal" min="0" step="1000"></div>
-          <div class="field"><label for="sinal">Entrada / sinal (R$)</label><input id="sinal" type="number" inputmode="decimal" min="0" step="1000"><span class="hint">Paga na data-base, sem correção</span></div>
+          <div class="field full"><label for="valor">Preço do imóvel na data-base (R$)</label><input id="valor" type="text" inputmode="numeric" class="moeda" autocomplete="off" placeholder="R$ 0,00"></div>
+          <div class="field"><label for="sinal">Entrada / sinal (R$)</label><input id="sinal" type="text" inputmode="numeric" class="moeda" autocomplete="off" placeholder="R$ 0,00"><span class="hint">Paga na data-base, sem correção</span></div>
           <div class="field"><label for="dataBase">Data-base do contrato</label><input id="dataBase" type="month"><span class="hint">Mês do índice já embutido no preço</span></div>
         </div>
       </section>
@@ -54,8 +54,8 @@
         <p class="lead">O saldo do preço é corrigido mês a mês pelo INCC. As parcelas e os balões de obra são informados em valores da data-base e pagos corrigidos. Use 0 meses para imóvel pronto.</p>
         <div class="fields">
           <div class="field"><label for="mesesObra">Meses até as chaves</label><input id="mesesObra" type="number" inputmode="numeric" min="0" max="120" step="1"><span class="hint" id="chaves-em"></span></div>
-          <div class="field"><label for="inccProjetado">INCC projetado (% a.m.)</label><input id="inccProjetado" type="number" inputmode="decimal" step="0.01"><span class="hint" id="incc-ano"></span></div>
-          <div class="field"><label for="parcelaObra">Parcela mensal de obra (R$)</label><input id="parcelaObra" type="number" inputmode="decimal" min="0" step="100"></div>
+          <div class="field"><label for="inccProjetado">INCC projetado (% a.m.)</label><input id="inccProjetado" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint" id="incc-ano"></span></div>
+          <div class="field"><label for="parcelaObra">Parcela mensal de obra (R$)</label><input id="parcelaObra" type="text" inputmode="numeric" class="moeda" autocomplete="off" placeholder="R$ 0,00"></div>
           <div class="field"><label for="qtdParcelasObra">Quantidade de parcelas de obra</label><input id="qtdParcelasObra" type="number" inputmode="numeric" min="0" max="120" step="1"></div>
           <div class="field full"><label for="inccConhecidos">INCC já publicado, mês a mês (%)</label><textarea id="inccConhecidos" spellcheck="false"></textarea><span class="hint">Do 1º mês após a data-base em diante, separados por ponto e vírgula. Os meses seguintes usam o INCC projetado.</span></div>
         </div>
@@ -76,7 +76,7 @@
             </select>
             <span class="hint" id="instrumento-base"></span>
           </div>
-          <div class="field"><label for="taxa">Juros (% a.m.)</label><input id="taxa" type="number" inputmode="decimal" min="0" step="0.01"><span class="hint" id="taxa-ano"></span></div>
+          <div class="field"><label for="taxa">Juros (% a.m.)</label><input id="taxa" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint" id="taxa-ano"></span></div>
           <div class="field"><label for="prazo">Parcelas (meses)</label><input id="prazo" type="number" inputmode="numeric" min="1" max="600" step="1"><span class="hint" id="prazo-anos"></span></div>
           <div class="field"><label for="sistema">Sistema de amortização</label>
             <select id="sistema">
@@ -84,7 +84,7 @@
               <option value="sac">SAC (parcela decrescente)</option>
             </select>
           </div>
-          <div class="field"><label for="correcaoPos">Correção monetária (% a.m.)</label><input id="correcaoPos" type="number" inputmode="decimal" step="0.01"><span class="hint" id="corr-ano">Ex.: IPCA projetado; 0 = sem correção</span></div>
+          <div class="field"><label for="correcaoPos">Correção monetária (% a.m.)</label><input id="correcaoPos" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint" id="corr-ano">Ex.: IPCA projetado; 0 = sem correção</span></div>
         </div>
       </section>
 
@@ -154,7 +154,7 @@
         <div class="field"><label for="k-vencimentoDia">Dia de vencimento</label><input id="k-vencimentoDia" inputmode="numeric" maxlength="2" placeholder="10"></div>
         <div class="field"><label for="k-local">Local de assinatura</label><input id="k-local" maxlength="120"></div>
         <div class="field"><label for="k-data">Data de assinatura</label><input id="k-data" maxlength="60" placeholder="Ex.: 10 de janeiro de 2027"></div>
-        <div class="field"><label for="k-valorLeilao">Valor do imóvel para leilão (R$)</label><input id="k-valorLeilao" maxlength="60"><span class="hint">Compra e venda: Lei 9.514/1997, art. 24, VI</span></div>
+        <div class="field"><label for="k-valorLeilao">Valor do imóvel para leilão (R$)</label><input id="k-valorLeilao" maxlength="60" class="moeda" inputmode="numeric" placeholder="R$ 0,00"><span class="hint">Compra e venda: Lei 9.514/1997, art. 24, VI</span></div>
         <div class="field"><label for="k-carencia">Carência para intimação (dias)</label><input id="k-carencia" maxlength="10" placeholder="30"></div>
         <div class="field"><label for="k-penaDistrato">Pena no distrato (% das quantias pagas)</label><input id="k-penaDistrato" maxlength="40" placeholder="até 25% (50% com afetação)"><span class="hint">Lei 4.591/1964, art. 67-A</span></div>
         <div class="field"><label for="k-parcelasVencimento">Parcelas em atraso para vencimento antecipado</label><input id="k-parcelasVencimento" maxlength="10" placeholder="3"><span class="hint">Confissão de dívida</span></div>

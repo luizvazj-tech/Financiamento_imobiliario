@@ -460,9 +460,9 @@ function ribbon(r, temEnc) {
     chips.push(['Prazo', `${r.fin.meses} meses · ${S.sistema === 'price' ? 'Price' : 'SAC'}`]);
     chips.push(['CET', pct.format(mensalParaAnual(r.fin.cet) * 100) + '% a.a.']);
   }
-  chips.push(['Instrumento', INSTRUMENTOS[S.instrumento]?.curto || '']);
+  chips.push(['Instrumento', S.instrumento === 'confissao' ? 'Confissão de dívida' : 'Compra e venda']);
   chips.push(['Custo total', R(r.custoTotal)]);
-  el.innerHTML = chips.map(([k, v], i) => `<span${i === chips.length - 1 ? ' class="dest"' : ''}><b>${k}:</b> ${esc(v)}</span>`).join('');
+  el.innerHTML = chips.map(([k, v], i) => `<span${i === chips.length - 1 ? ' class="dest"' : ''}><i>${k}</i><b>${esc(v)}</b></span>`).join('');
   $('params-hint').textContent = INSTRUMENTOS[S.instrumento]?.curto || '';
 }
 

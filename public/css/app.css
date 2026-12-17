@@ -314,3 +314,21 @@ dialog { border-radius: var(--r-lg); box-shadow: var(--sh-2); }
   .appbar .actions .btn { padding: 4px 8px; font-size: 11px; }
 }
 @media (max-width: 960px) { .appbar .actions { flex-wrap: wrap; } }
+
+/* ---------- Cabeçalho e indicadores distribuídos: uma linha por faixa, justificada (v2.11) ---------- */
+.appbar .in { padding-top: 24px; padding-bottom: 20px; gap: 12px; }
+.appbar h1, .brand h1 { font-size: clamp(24px, 2.6vw, 34px); margin: 8px 0 6px; }
+.appbar .sub { font-size: 14px; max-width: none; }
+.appbar .sub2 { margin-top: 12px; display: flex; flex-wrap: nowrap; gap: 6px; }
+.appbar .sub2 span { flex: 1 1 auto; text-align: center; font-size: 11.5px; padding: 4px 8px; }
+.appbar .actions .btn { flex: 1 1 auto; justify-content: center; }
+.appbar .actions .legenda, .appbar .actions .tema-sw { flex: none; }
+.appbar .legenda { margin-left: 4px; }
+.ribbon .wrap { flex-wrap: nowrap; gap: 6px; padding-block: 10px; }
+.ribbon span { flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: center; gap: 1px; border-radius: 10px; padding: 5px 8px; text-align: center; }
+.ribbon span i { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.ribbon span b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 1180px) { .appbar .sub2 { flex-wrap: wrap; } .ribbon .wrap { flex-wrap: wrap; } .ribbon span { flex: 1 1 22%; } }
+@media (max-width: 600px) { .ribbon span { flex: 1 1 45%; } }
+@media print { .ribbon span i { color: #555; } }
+.appbar .brand { width: 100%; } .appbar .brand > div { flex: 1 1 auto; min-width: 0; }

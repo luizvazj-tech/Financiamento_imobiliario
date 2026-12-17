@@ -22,7 +22,7 @@ const EXEMPLO = {
   mesesObra: 24, inccProjetado: 0.5471, inccConhecidos: '1,04; 0,77; 0,85; 0,62; 0,85; 0,25; 0,35; 0,30',
   parcelaObra: 1000, qtdParcelasObra: 24,
   baloesObra: [{ mes: 12, valor: 10000, rep: 12 }],
-  taxa: 0.99, taxaTipo: 'mensal', prazo: 240, sistema: 'price', correcaoPos: 0,
+  taxa: 0.99, taxaTipo: 'mensal', prazo: 240, sistema: '', correcaoPos: 0,
   taxaAdm: 0, valorAvaliacao: 0, mip: 0, dfi: 0,
   baloes: [{ mes: 12, valor: 10000, rep: 12, modo: 'prazo' }],
 };

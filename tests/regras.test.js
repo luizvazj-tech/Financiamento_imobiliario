@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import { aplicarRegras } from '../public/js/regras.js';
 import { simularFinanciamento } from '../public/js/core.js';
 
+test('compra e venda: sistema de amortização obrigatório', () => {
+  const r = aplicarRegras({ instrumento: 'compraVenda', sistema: '', taxa: 1 });
+  assert.equal(r.bloqueios.length, 1);
+  assert.match(r.bloqueios[0], /obrigatória/);
+  assert.equal(aplicarRegras({ instrumento: 'compraVenda', sistema: 'sac', taxa: 1 }).bloqueios.length, 0);
+  // confissão continua forçando SAC, sem exigir escolha
+  assert.equal(aplicarRegras({ instrumento: 'confissao', sistema: '', taxa: 1 }).params.sistema, 'sac');
+});
+
 test('compra e venda mantém Price e não limita taxa', () => {
   const r = aplicarRegras({ instrumento: 'compraVenda', sistema: 'price', taxa: 1.5 });
   assert.equal(r.params.sistema, 'price');

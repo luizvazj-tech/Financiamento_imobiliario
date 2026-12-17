@@ -23,7 +23,11 @@ test('compra e venda (minuta-matriz Garbosa): texto literal, campos e alertas', 
   assert.ok(c.pendencias.includes('tipo de unidade'));
   assert.ok(!c.html.includes('[●]'));
   // PARAMS usa Price, fase de obra e balões: a minuta não é alterada, mas a divergência é apontada
-  assert.ok(c.alertas.some((t) => /SAC/.test(t)));
+  assert.ok(c.alertas.some((t) => /PENDENTE DE VALIDAÇÃO/.test(t)));
+  assert.match(c.html, /Tabela Price \(Sistema Francês de Amortização\)/);
+  assert.match(c.html, /capitalizados mensalmente, nos termos do art\. 5º, inciso III e § 2º/);
+  assert.match(c.html, /equivalentes à taxa efetiva de 12,55% ao ano \(taxa nominal de 11,88% ao ano\)/);
+  assert.ok(!/juros remuneratórios simples/.test(c.html));
   assert.ok(c.alertas.some((t) => /fase de obra/.test(t)));
   assert.ok(c.alertas.some((t) => /balões/.test(t)));
 });
@@ -44,6 +48,9 @@ test('compra e venda (minuta-matriz): preenchimento completo de imóvel pronto e
   assert.match(c.html, /R\$ 200\.000,00 \(duzentos mil reais\)/); // saldo financiado
   assert.match(c.html, /1,0000% \(um por cento\) ao mês, equivalentes a 12,00% ao ano/); // juros simples: taxa proporcional
   assert.match(c.html, /periodicidade mensal/);
+  assert.match(c.html, /SAC, com juros simples sobre o saldo devedor, pagos em cada parcela/);
+  assert.match(c.html, /pelo Sistema de Amortização Constante, mediante boleto/);
+  assert.match(c.html, /juros remuneratórios simples, à taxa do Quadro-Resumo/);
   assert.match(c.html, /R\$ 240\.000,00 \(duzentos e quarenta mil reais\)/); // leilão
   assert.match(c.html, /Comissão de corretagem<\/td><td>não há/);
   assert.match(c.html, /Cônjuge ou companheiro<\/td><td>não se aplica/);

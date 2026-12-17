@@ -89,7 +89,8 @@
           <div class="field"><label for="taxa" id="taxa-rotulo">Juros (% a.m.)</label><input id="taxa" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint" id="taxa-ano"></span></div>
           <div class="field"><label for="prazo">Parcelas (meses)</label><input id="prazo" type="number" inputmode="numeric" min="1" max="600" step="1"><span class="hint" id="prazo-anos"></span></div>
           <div class="field"><label for="sistema">Sistema de amortização</label>
-            <select id="sistema">
+            <select id="sistema" required>
+              <option value="">Selecione (obrigatório)</option>
               <option value="price">Tabela Price (parcela fixa)</option>
               <option value="sac">SAC (parcela decrescente)</option>
             </select>

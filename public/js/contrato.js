@@ -16,7 +16,7 @@ async function iniciar() {
     $('sub').textContent = `${atual.titulo} · Simulação nº ${numeroSim(n)} · ${simulacao.nome}`;
     $('doc').innerHTML = atual.html;
     const alertas = (atual.alertas || []).length
-      ? `<div class="alert"><strong>A simulação diverge da minuta-matriz em ${atual.alertas.length} ponto(s).</strong> O texto da minuta não foi alterado; ajuste a simulação ou revise o contrato antes de usá-lo. ${atual.alertas.map(esc).join(' ')}</div>`
+      ? `<div class="alert"><strong>Pontos de atenção em relação à minuta-matriz (${atual.alertas.length}).</strong> Revise antes de usar o contrato. ${atual.alertas.map(esc).join(' ')}</div>`
       : '';
     $('pendencias').innerHTML = alertas + (atual.pendencias.length
       ? `<div class="aviso"><strong>${atual.pendencias.length} campo(s) a completar</strong> (destacados em amarelo no texto): ${atual.pendencias.map(esc).join('; ')}. Complete-os em “Salvar no cadastro” na simulação ou, para os dados do credor, na aba “Dados do credor” do cadastro.</div>`

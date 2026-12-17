@@ -53,12 +53,11 @@ export function aplicarRegras(p, teto = TETO_CONFISSAO_PADRAO) {
   const avisos = [];
   const bloqueios = [];
 
-  if (!inst.sistemas.includes(out.sistema)) {
-    avisos.push(`${inst.nome}: sistema ajustado para SAC, pois a Tabela Price embute capitalização de juros, vedada nesse instrumento (Decreto 22.626/1933, art. 4º; Súmula 121/STF).`);
+  if (inst.id === 'compraVenda' && !inst.sistemas.includes(out.sistema)) {
+    bloqueios.push('Selecione o sistema de amortização (SAC ou Tabela Price). A escolha é obrigatória e define a redação do contrato de compra e venda.');
+  } else if (!inst.sistemas.includes(out.sistema)) {
+    if (out.sistema === 'price') avisos.push(`${inst.nome}: sistema ajustado para SAC, pois a Tabela Price embute capitalização de juros, vedada nesse instrumento (Decreto 22.626/1933, art. 4º; Súmula 121/STF).`);
     out.sistema = inst.sistemas[0];
-  }
-  if (inst.id === 'compraVenda' && out.sistema === 'price') {
-    avisos.push('A minuta-matriz de compra e venda da Garbosa prevê SAC com juros simples; com Tabela Price, o contrato gerado apontará a divergência.');
   }
   if (inst.id === 'compraVenda' && +out.mesesObra > 0) {
     avisos.push('A minuta-matriz de compra e venda da Garbosa trata de lote, casa ou apartamento prontos e não regula fase de obra; o contrato gerado apontará a divergência.');

@@ -158,21 +158,21 @@ function cvTitulo(im, L) {
 }
 
 /** Anexo II: planilha de evolução das parcelas e do saldo devedor. */
-function cvPlanilha(p, calc, k) {
+function cvPlanilha(p, calc, k, sistemaTxt) {
   const { obra, fin } = calc;
   const linhas = fin.rows.map((r) => `<tr><td>${r.t}</td><td>${competencia(p.dataBase, obra.meses + r.t)}</td><td class="r">${Rc(r.parcela)}</td><td class="r">${Rc(r.juros)}</td><td class="r">${Rc(r.amort)}</td><td class="r">${r.balao ? Rc(r.balao) : '—'}</td><td class="r">${Rc(r.saldo)}</td></tr>`).join('');
-  return `<p class="nota">Saldo devedor inicial de ${Rc(calc.P)}; ${n4.format(tm(p))}% ao mês; Sistema de Amortização Constante; competências estimadas a partir da data-base de ${mesAno(p.dataBase, 0)}${k.primeiraParcela ? ` (primeira parcela em ${esc(k.primeiraParcela)})` : ''}. Valores nominais, sem a correção monetária futura, que será aplicada pelo índice contratual.</p>
+  return `<p class="nota">Saldo devedor inicial de ${Rc(calc.P)}; ${n4.format(tm(p))}% ao mês; ${sistemaTxt}; competências estimadas a partir da data-base de ${mesAno(p.dataBase, 0)}${k.primeiraParcela ? ` (primeira parcela em ${esc(k.primeiraParcela)})` : ''}. Valores nominais, sem a correção monetária futura, que será aplicada pelo índice contratual.</p>
 <table><thead><tr><th>Parcela</th><th>Competência</th><th class="r">Parcela</th><th class="r">Juros</th><th class="r">Amortização</th><th class="r">Pagamento extra</th><th class="r">Saldo devedor</th></tr></thead><tbody>${linhas}</tbody></table>`;
 }
 
 /** Divergências entre a simulação e o que a minuta-matriz prevê (não alteram o texto). */
 function cvAlertas(p, calc) {
   const a = [];
-  if (p.sistema === 'price') a.push('A minuta-matriz prevê SAC com juros simples (Quadro-Resumo e Cláusulas 2ª e 3ª), mas a simulação está em Tabela Price. Refaça a simulação em SAC antes de usar este contrato.');
+  if (p.sistema === 'price') a.push('Tabela Price: o Quadro-Resumo (sistema de amortização e juros) e as Cláusulas 2ª e 3ª usam a redação variante para Price, com capitalização mensal (Lei 9.514/1997, art. 5º, III e § 2º), proposta pelo sistema e PENDENTE DE VALIDAÇÃO do advogado responsável. As demais cláusulas seguem a minuta-matriz.');
   if (calc.obra.meses > 0) a.push('A minuta-matriz trata de lote, casa pronta ou apartamento pronto e não contém regras para fase de obra (parcelas de obra, INCC, entrega das chaves). A simulação tem fase de obra; o saldo financiado indicado é o estimado na entrega das chaves.');
   if ((p.baloes || []).some((b) => +b.valor > 0)) a.push('A simulação contém pagamentos extraordinários programados (balões), que a minuta-matriz não prevê; eles constam apenas da planilha do Anexo II. A Cláusula 4ª trata somente da liquidação antecipada facultativa.');
   if (+p.taxaAdm > 0 || +p.mip > 0 || +p.dfi > 0) a.push('A simulação inclui taxa de administração e/ou seguros MIP/DFI, que a minuta-matriz não prevê. Esses encargos não foram incluídos no contrato nem na soma total a pagar.');
-  if (p.taxaTipo === 'anualEfetiva') a.push('A taxa foi informada como anual efetiva, conceito ligado à capitalização; a minuta-matriz pactua juros simples. O contrato indica a taxa mensal e a anual proporcional (taxa mensal × 12).');
+  if (p.sistema !== 'price' && p.taxaTipo === 'anualEfetiva') a.push('A taxa foi informada como anual efetiva, conceito ligado à capitalização; a minuta-matriz pactua juros simples. O contrato indica a taxa mensal e a anual proporcional (taxa mensal × 12).');
   return a;
 }
 
@@ -182,6 +182,21 @@ function modeloCompraVenda({ sim, credor, calc, L, alertas }) {
   alertas.push(...cvAlertas(p, calc));
 
   const taxaM = tm(p);
+  const price = p.sistema === 'price';
+  // Redação conforme o sistema escolhido: SAC = texto literal da minuta-matriz; Price = variante proposta.
+  const txt = price ? {
+    sistema: 'Tabela Price (Sistema Francês de Amortização), com parcelas constantes antes da correção monetária, compostas de juros e amortização, e capitalização mensal dos juros (art. 5º, III e § 2º, da Lei nº 9.514/1997)',
+    juros: `${pctx(taxaM)} ao mês, equivalentes à taxa efetiva de ${n2.format(mensalParaAnual(taxaM / 100) * 100)}% ao ano (taxa nominal de ${n2.format(taxaM * 12)}% ao ano)`,
+    cl2: 'pela Tabela Price (Sistema Francês de Amortização)',
+    cl3: 'Sobre o saldo devedor incidem juros remuneratórios à taxa do Quadro-Resumo, capitalizados mensalmente, nos termos do art. 5º, inciso III e § 2º, da Lei nº 9.514/1997, e quitados com cada parcela.',
+    anexo: 'Tabela Price, com capitalização mensal',
+  } : {
+    sistema: 'SAC, com juros simples sobre o saldo devedor, pagos em cada parcela',
+    juros: `${pctx(taxaM)} ao mês, equivalentes a ${n2.format(taxaM * 12)}% ao ano`,
+    cl2: 'pelo Sistema de Amortização Constante',
+    cl3: 'Sobre o saldo devedor incidem juros remuneratórios simples, à taxa do Quadro-Resumo, calculados mensalmente e quitados com cada parcela, vedada a sua incorporação ao saldo devedor.',
+    anexo: 'Sistema de Amortização Constante',
+  };
   const prazoTotal = (+p.mesesObra || 0) + (+p.prazo || 0);
   const periodicidade = prazoTotal >= 36 ? 'mensal' : 'anual';
 
@@ -223,8 +238,8 @@ ${row('Preço total à vista', `R$ ${Rv(+p.valor)}`)}
 ${row('Entrada', `R$ ${Rv(+p.sinal)}, paga em ${L(k.entradaForma, 'data e forma de pagamento da entrada')}`)}
 ${row('Saldo devedor financiado', `R$ ${Rv(calc.P)}`)}
 ${row('Prazo e parcelas', `${p.prazo} (${numeroPorExtenso(p.prazo)}) parcelas mensais; primeira em ${primeira}`)}
-${row('Sistema de amortização', 'SAC, com juros simples sobre o saldo devedor, pagos em cada parcela')}
-${row('Juros remuneratórios', `${pctx(taxaM)} ao mês, equivalentes a ${n2.format(taxaM * 12)}% ao ano`)}
+${row('Sistema de amortização', txt.sistema)}
+${row('Juros remuneratórios', txt.juros)}
 ${row('Correção monetária', `${L(k.indice, 'índice de correção monetária')}, com periodicidade ${periodicidade}; índice substituto ${L(k.indiceSubstituto, 'índice substituto')}`)}
 ${row('Soma total a pagar, sem correção futura', `R$ ${Rv(soma)}`)}
 ${row('Encargos de mora', 'multa de 2%, juros de 1% ao mês e correção monetária')}
@@ -243,10 +258,10 @@ ${row('Posse', L(k.posse, 'data ou condição de entrega da posse'))}
 <p><strong>§ 2º</strong> A VENDEDORA responde pela evicção, nos termos dos arts. 447 e seguintes do Código Civil.</p>
 
 <h3>Cláusula 2ª – Preço e pagamento</h3>
-<p>O preço, a entrada e o saldo devedor são os indicados no Quadro-Resumo. O saldo será pago em parcelas mensais e sucessivas, pelo Sistema de Amortização Constante, mediante boleto ou outro meio indicado por escrito pela VENDEDORA. A falta de recebimento do boleto não exonera o COMPRADOR do pagamento no vencimento.</p>
+<p>O preço, a entrada e o saldo devedor são os indicados no Quadro-Resumo. O saldo será pago em parcelas mensais e sucessivas, ${txt.cl2}, mediante boleto ou outro meio indicado por escrito pela VENDEDORA. A falta de recebimento do boleto não exonera o COMPRADOR do pagamento no vencimento.</p>
 
 <h3>Cláusula 3ª – Juros e correção monetária</h3>
-<p>Sobre o saldo devedor incidem juros remuneratórios simples, à taxa do Quadro-Resumo, calculados mensalmente e quitados com cada parcela, vedada a sua incorporação ao saldo devedor. O saldo e as parcelas serão corrigidos pelo índice e na periodicidade ali definidos (art. 46 da Lei nº 10.931/2004).</p>
+<p>${txt.cl3} O saldo e as parcelas serão corrigidos pelo índice e na periodicidade ali definidos (art. 46 da Lei nº 10.931/2004).</p>
 <p><strong>Parágrafo único.</strong> A variação negativa do índice não reduzirá o valor nominal do saldo devedor. Extinto o índice, aplica-se o substituto indicado no Quadro-Resumo.</p>
 
 <h3>Cláusula 4ª – Liquidação antecipada</h3>
@@ -315,7 +330,7 @@ ${row('Posse', L(k.posse, 'data ou condição de entrega da posse'))}
 </div>
 
 <h2 style="page-break-before:always">Anexo II – Planilha de evolução das parcelas e do saldo devedor</h2>
-${cvPlanilha(p, calc, k)}
+${cvPlanilha(p, calc, k, txt.anexo)}
 <p class="nota">Os Anexos I (certidão atualizada da matrícula), III (memorial ou descrição técnica da unidade) e IV (termo de vistoria e entrega) são documentos externos, a serem juntados.</p>`;
 }
 

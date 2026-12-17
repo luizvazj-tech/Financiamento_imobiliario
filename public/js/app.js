@@ -1,0 +1,455 @@
+import { simularTudo, lerIndices, mensalParaAnual } from './core.js';
+
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const pct = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct4 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const fat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+const R = (v) => brl.format(v);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const CHAVE_SALVAS = 'simfin.salvas.v2';
+const CHAVE_ATUAL = 'simfin.atual.v2';
+const CHAVE_TEMA = 'simfin.tema';
+
+// Exemplo: INCC-M (FGV) de abril a novembro de 2026 e cenário-base de 0,5471% a.m.
+// (variação dos últimos 12 meses), conforme a memória de cálculo das conversas iniciais.
+const EXEMPLO = {
+  valor: 297000, sinal: 30000, dataBase: '2026-03',
+  mesesObra: 24, inccProjetado: 0.5471, inccConhecidos: '1,04; 0,77; 0,85; 0,62; 0,85; 0,25; 0,35; 0,30',
+  parcelaObra: 1000, qtdParcelasObra: 24,
+  baloesObra: [{ mes: 12, valor: 10000, rep: 12 }],
+  taxa: 0.99, prazo: 240, sistema: 'price', correcaoPos: 0,
+  baloes: [{ mes: 12, valor: 10000, rep: 12, modo: 'prazo' }],
+};
+const clone = (o) => JSON.parse(JSON.stringify(o));
+let S = clone(EXEMPLO);
+let ultimo = null;
+
+const CAMPOS_NUM = ['valor', 'sinal', 'mesesObra', 'inccProjetado', 'parcelaObra', 'qtdParcelasObra', 'taxa', 'prazo', 'correcaoPos'];
+
+/* ---------- utilidades de data ---------- */
+function somaMes(ym, k) {
+  const [y, m] = (ym || '2026-01').split('-').map(Number);
+  const d = (y * 12 + (m - 1)) + k;
+  return { y: Math.floor(d / 12), m: d % 12 };
+}
+function rotuloMes(ym, k) {
+  const { y, m } = somaMes(ym, k);
+  return `${MESES[m]}/${String(y).slice(-2)}`;
+}
+function anosMeses(m) {
+  const a = Math.floor(m / 12), r = m % 12;
+  const pa = a ? a + (a === 1 ? ' ano' : ' anos') : '';
+  const pr = r ? r + (r === 1 ? ' mês' : ' meses') : '';
+  return [pa, pr].filter(Boolean).join(' e ') || '0 mês';
+}
+
+/* ---------- estado e persistência ---------- */
+function valido(d) {
+  return d && typeof d === 'object' && typeof d.valor === 'number' && Array.isArray(d.baloes);
+}
+function normalizar(d) {
+  const s = { ...clone(EXEMPLO), ...d };
+  s.baloes = Array.isArray(s.baloes) ? s.baloes : [];
+  s.baloesObra = Array.isArray(s.baloesObra) ? s.baloesObra : [];
+  return s;
+}
+function codificar(obj) {
+  return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+}
+function decodificar(txt) {
+  try { return JSON.parse(decodeURIComponent(escape(atob(txt)))); } catch { return null; }
+}
+function lerSalvas() {
+  try { return JSON.parse(localStorage.getItem(CHAVE_SALVAS)) || []; } catch { return []; }
+}
+function gravarSalvas(l) {
+  try { localStorage.setItem(CHAVE_SALVAS, JSON.stringify(l)); } catch { /* armazenamento indisponível */ }
+}
+function persistir() {
+  try { localStorage.setItem(CHAVE_ATUAL, JSON.stringify(S)); } catch { /* ignora */ }
+}
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => t.classList.remove('on'), 2200);
+}
+
+/* ---------- formulário ---------- */
+function preencher() {
+  for (const k of CAMPOS_NUM) $(k).value = S[k];
+  $('dataBase').value = S.dataBase;
+  $('inccConhecidos').value = S.inccConhecidos;
+  $('sistema').value = S.sistema;
+  renderBaloes();
+  renderBaloesObra();
+}
+function lerEntradas() {
+  for (const k of CAMPOS_NUM) S[k] = +$(k).value || 0;
+  S.valor = Math.max(S.valor, 0);
+  S.sinal = Math.max(S.sinal, 0);
+  S.mesesObra = Math.min(Math.max(Math.floor(S.mesesObra), 0), 120);
+  S.qtdParcelasObra = Math.min(Math.max(Math.floor(S.qtdParcelasObra), 0), S.mesesObra);
+  S.taxa = Math.max(S.taxa, 0);
+  S.prazo = Math.min(Math.max(Math.floor(S.prazo) || 1, 1), 600);
+  S.dataBase = $('dataBase').value || EXEMPLO.dataBase;
+  S.inccConhecidos = $('inccConhecidos').value;
+  S.sistema = $('sistema').value;
+}
+
+function htmlBalao(b, k, obra) {
+  const p = obra ? 'o' : 'b';
+  const titulo = obra ? 'Balão de obra' : 'Balão';
+  const mesLabel = obra ? 'Mês da obra' : 'Mês da parcela';
+  const modo = obra ? '' : `
+      <div class="field"><label for="${p}o${k}">O balão reduz</label>
+        <select id="${p}o${k}" data-k="${k}" data-f="modo">
+          <option value="prazo"${b.modo === 'prazo' ? ' selected' : ''}>Nº de parcelas</option>
+          <option value="parcela"${b.modo === 'parcela' ? ' selected' : ''}>Valor da parcela</option>
+        </select>
+      </div>`;
+  return `
+    <div class="balao${obra ? ' obra' : ''}">
+      <div class="top-row"><span>${titulo} ${k + 1}</span><button type="button" class="btn small danger" data-del="${k}" aria-label="Remover ${titulo.toLowerCase()} ${k + 1}">Remover</button></div>
+      <div class="field"><label for="${p}m${k}">${mesLabel}</label><input id="${p}m${k}" data-k="${k}" data-f="mes" type="number" min="1" step="1" inputmode="numeric" value="${+b.mes || 1}"></div>
+      <div class="field"><label for="${p}v${k}">Valor (R$)${obra ? ', na data-base' : ''}</label><input id="${p}v${k}" data-k="${k}" data-f="valor" type="number" min="0" step="500" inputmode="decimal" value="${+b.valor || 0}"></div>
+      <div class="field"><label for="${p}r${k}">Repetir a cada (meses)</label><input id="${p}r${k}" data-k="${k}" data-f="rep" type="number" min="0" step="1" inputmode="numeric" value="${+b.rep || 0}"><span class="hint">0 = só uma vez</span></div>
+      ${modo}
+    </div>`;
+}
+function renderBaloes() {
+  const box = $('baloes');
+  box.innerHTML = S.baloes.length ? S.baloes.map((b, k) => htmlBalao(b, k, false)).join('')
+    : '<div class="empty">Nenhum balão. Adicione um para comparar.</div>';
+}
+function renderBaloesObra() {
+  const box = $('baloesObra');
+  box.innerHTML = S.baloesObra.length ? S.baloesObra.map((b, k) => htmlBalao(b, k, true)).join('')
+    : '<div class="empty">Nenhum balão de obra.</div>';
+}
+
+/* ---------- gráfico ---------- */
+function grafico(r) {
+  const W = 680, H = 260, ml = 70, mr = 14, mt = 14, mb = 30;
+  const obraRows = r.obra.rows;
+  const nObra = obraRows.length;
+  const xmax = Math.max(nObra + Math.max(r.base.rows.length, r.fin.rows.length), 1);
+  const saldoIni = S.valor - S.sinal;
+  const ymax = Math.max(saldoIni, r.P, ...obraRows.map((x) => x.saldo), ...r.fin.rows.map((x) => x.saldo), ...r.base.rows.map((x) => x.saldo), 1);
+  const x = (t) => ml + (t / xmax) * (W - ml - mr);
+  const y = (v) => mt + (1 - v / ymax) * (H - mt - mb);
+  let dObra = `M${x(0).toFixed(1)},${y(saldoIni).toFixed(1)}`;
+  for (const o of obraRows) dObra += ` L${x(o.t).toFixed(1)},${y(o.saldo).toFixed(1)}`;
+  const caminho = (rows) => {
+    let d = `M${x(nObra).toFixed(1)},${y(r.P).toFixed(1)}`;
+    for (const o of rows) d += ` L${x(nObra + o.t).toFixed(1)},${y(o.saldo).toFixed(1)}`;
+    return d;
+  };
+  let g = '';
+  for (let k = 0; k <= 4; k++) {
+    const v = (ymax * k) / 4, yy = y(v);
+    const lab = v >= 1e6 ? (v / 1e6).toFixed(2).replace('.', ',') + ' mi' : Math.round(v / 1000) + ' mil';
+    g += `<line x1="${ml}" x2="${W - mr}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"/><text x="${ml - 8}" y="${yy + 4}" text-anchor="end">R$ ${lab}</text>`;
+  }
+  const passos = [6, 12, 24, 36, 60, 120, 240];
+  const passo = passos.find((p) => xmax / p <= 8) || 240;
+  for (let m = 0; m <= xmax; m += passo) {
+    const { y: ano } = somaMes(S.dataBase, m);
+    g += `<text x="${x(m)}" y="${H - 8}" text-anchor="middle">${m === 0 ? rotuloMes(S.dataBase, 0) : (m % 12 === 0 ? ano : rotuloMes(S.dataBase, m))}</text>`;
+  }
+  let faixa = '';
+  if (nObra > 0) {
+    faixa = `<rect x="${x(0)}" y="${mt}" width="${x(nObra) - x(0)}" height="${H - mt - mb}" fill="var(--obra-tint)"/>
+      <line x1="${x(nObra)}" x2="${x(nObra)}" y1="${mt}" y2="${H - mb}" stroke="var(--accent)" stroke-width="2"/>
+      <text x="${x(nObra) + 4}" y="${mt + 12}" style="fill:var(--accent-strong);font-weight:600">chaves</text>`;
+  }
+  const marcas = r.fin.rows.filter((o) => o.balao > 0);
+  let dots = '';
+  if (marcas.length <= 80) for (const o of marcas) dots += `<circle cx="${x(nObra + o.t).toFixed(1)}" cy="${y(o.saldo).toFixed(1)}" r="4" fill="var(--balao)" stroke="var(--surface)" stroke-width="1.5"/>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo devedor ao longo do tempo: obra corrigida pelo INCC e financiamento com e sem balões">
+    ${faixa}${g}
+    ${nObra > 0 ? `<path d="${dObra}" fill="none" stroke="var(--obra)" stroke-width="2.6"/>` : ''}
+    <path d="${caminho(r.base.rows)}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/>
+    <path d="${caminho(r.fin.rows)}" fill="none" stroke="var(--primary)" stroke-width="2.6"/>
+    ${dots}
+  </svg>`;
+}
+
+function linhaComp(rotulo, a, b, fmt, menorEhMelhor) {
+  const d = b - a;
+  let cls = '', txt = '—';
+  if (Math.abs(d) > 0.004) {
+    txt = (d > 0 ? '+' : '−') + fmt(Math.abs(d));
+    if (menorEhMelhor !== null) cls = (d < 0) === menorEhMelhor ? 'good' : 'bad';
+  }
+  return `<tr><td>${rotulo}</td><td>${fmt(a)}</td><td>${fmt(b)}</td><td class="${cls}">${txt}</td></tr>`;
+}
+
+/* ---------- cálculo e resultado ---------- */
+function entradasCore() {
+  return {
+    valor: S.valor, sinal: S.sinal,
+    mesesObra: S.mesesObra, inccProjetado: S.inccProjetado / 100, inccConhecidos: lerIndices(S.inccConhecidos),
+    parcelaObra: S.parcelaObra, qtdParcelasObra: S.qtdParcelasObra, baloesObra: S.baloesObra,
+    taxa: S.taxa / 100, prazo: S.prazo, sistema: S.sistema, correcaoPos: S.correcaoPos / 100, baloes: S.baloes,
+  };
+}
+
+function calcular() {
+  lerEntradas();
+  $('taxa-ano').textContent = 'equivale a ' + pct.format(mensalParaAnual(S.taxa / 100) * 100) + '% a.a.';
+  $('incc-ano').textContent = 'equivale a ' + pct.format(mensalParaAnual(S.inccProjetado / 100) * 100) + '% a.a.';
+  $('corr-ano').textContent = S.correcaoPos ? 'equivale a ' + pct.format(mensalParaAnual(S.correcaoPos / 100) * 100) + '% a.a.' : 'Ex.: IPCA projetado; 0 = sem correção';
+  $('prazo-anos').textContent = anosMeses(S.prazo);
+  $('chaves-em').textContent = S.mesesObra ? 'chaves em ' + rotuloMes(S.dataBase, S.mesesObra) : 'imóvel pronto';
+
+  const out = $('resultado');
+  if (S.valor <= 0) { out.innerHTML = '<div class="alert"><strong>Informe o preço do imóvel.</strong>Digite um valor maior que zero.</div>'; return; }
+  if (S.valor - S.sinal <= 0) { out.innerHTML = '<div class="alert"><strong>A entrada cobre todo o preço.</strong>Não há saldo a pagar. Reduza a entrada.</div>'; return; }
+
+  const r = simularTudo(entradasCore());
+  ultimo = r;
+  const { obra, fin, base, P } = r;
+  const temObra = obra.meses > 0;
+  const temBalao = S.baloes.some((b) => +b.valor > 0);
+  const nConhecidos = lerIndices(S.inccConhecidos).length;
+  let html = '';
+
+  // Premissas (aparece na impressão)
+  html += `<section class="card print-only"><h2>Premissas da simulação</h2><div class="tablewrap"><table><tbody>
+    <tr><td>Preço na data-base (${rotuloMes(S.dataBase, 0)})</td><td>${R(S.valor)}</td></tr>
+    <tr><td>Entrada / sinal</td><td>${R(S.sinal)}</td></tr>
+    <tr><td>Meses até as chaves</td><td>${S.mesesObra}${temObra ? ' (' + rotuloMes(S.dataBase, S.mesesObra) + ')' : ''}</td></tr>
+    <tr><td>INCC: publicados / projetado</td><td>${Math.min(nConhecidos, S.mesesObra)} meses / ${pct4.format(S.inccProjetado)}% a.m.</td></tr>
+    <tr><td>Parcelas de obra</td><td>${S.qtdParcelasObra} × ${R(S.parcelaObra)} (data-base)</td></tr>
+    <tr><td>Juros pós-chaves</td><td>${pct.format(S.taxa)}% a.m. (${pct.format(mensalParaAnual(S.taxa / 100) * 100)}% a.a.)</td></tr>
+    <tr><td>Correção monetária pós-chaves</td><td>${pct.format(S.correcaoPos)}% a.m.</td></tr>
+    <tr><td>Prazo e sistema</td><td>${S.prazo} meses, ${S.sistema === 'price' ? 'Tabela Price' : 'SAC'}</td></tr>
+  </tbody></table></div></section>`;
+
+  if (P <= 0.005) {
+    html += `<div class="verdict">O preço é quitado durante a obra. Total pago corrigido: <strong>${R(S.sinal + obra.pagoCorrigido)}</strong>, dos quais <strong>${R(obra.pagoCorrigido - obra.pagoBase)}</strong> de INCC.</div>`;
+  } else {
+    let t = '';
+    if (temObra) t += `Na entrega das chaves (${rotuloMes(S.dataBase, S.mesesObra)}), o saldo corrigido pelo INCC será de <strong>${R(P)}</strong>. `;
+    if (fin.naoQuita) t += 'Com essas condições o financiamento não é quitado.';
+    else {
+      t += `O financiamento termina em <strong>${fin.meses} parcelas</strong> (${anosMeses(fin.meses)})`;
+      if (temBalao && base.meses > fin.meses) t += `, ${base.meses - fin.meses} a menos que sem balões, com economia de <strong>${R(Math.max(base.juros - fin.juros, 0))}</strong> em juros`;
+      t += '.';
+    }
+    html += `<div class="verdict">${t}</div>`;
+  }
+
+  if (temObra) {
+    html += `<div class="group-title">Fase de obra</div><div class="tiles">
+      <div class="tile obra"><div class="k">INCC acumulado até as chaves</div><div class="v">${pct.format((obra.fator - 1) * 100)}%</div><div class="s">fator ${fat.format(obra.fator)}</div></div>
+      <div class="tile obra"><div class="k">Pago durante a obra</div><div class="v">${R(obra.pagoCorrigido)}</div><div class="s">${R(obra.pagoBase)} em valores da data-base</div></div>
+      <div class="tile obra"><div class="k">Custo do INCC</div><div class="v">${R(obra.custoIncc)}</div><div class="s">sobre os pagamentos e o saldo das chaves</div></div>
+      <div class="tile chaves"><div class="k">Saldo nas chaves</div><div class="v">${R(P)}</div><div class="s">${R(obra.saldoChavesBase)} na data-base</div></div>
+    </div>`;
+  }
+
+  if (P > 0.005) {
+    html += `<div class="group-title">Financiamento pós-chaves</div><div class="tiles">
+      <div class="tile"><div class="k">Valor financiado</div><div class="v">${R(P)}</div><div class="s">${temObra ? 'saldo corrigido nas chaves' : R(S.valor) + ' menos ' + R(S.sinal)}</div></div>
+      <div class="tile main"><div class="k">Primeira parcela</div><div class="v">${R(fin.primeira)}</div><div class="s">${S.sistema === 'price' ? 'Tabela Price' : 'SAC, decrescente'}${S.correcaoPos ? ', corrigida' : ''}</div></div>
+      <div class="tile"><div class="k">Parcela no fim do prazo</div><div class="v">${R(fin.fim)}</div><div class="s">${S.sistema === 'price' ? 'após balões que reduzem a parcela' : 'última parcela cheia'}</div></div>
+      <div class="tile"><div class="k">Número de parcelas</div><div class="v">${fin.meses}</div><div class="s">${anosMeses(fin.meses)}</div></div>
+      <div class="tile"><div class="k">Total em juros</div><div class="v">${R(fin.juros)}</div><div class="s">sem balões: ${R(base.juros)}</div></div>
+      ${S.correcaoPos ? `<div class="tile"><div class="k">Correção monetária</div><div class="v">${R(fin.totCorrecao)}</div><div class="s">acrescida ao saldo no prazo</div></div>` : ''}
+    </div>`;
+  }
+
+  html += `<div class="group-title">Visão geral</div><div class="tiles">
+    <div class="tile main"><div class="k">Custo total do imóvel</div><div class="v">${R(r.custoTotal)}</div><div class="s">entrada + obra + parcelas + balões</div></div>
+    <div class="tile"><div class="k">Acréscimo sobre o preço</div><div class="v">${R(r.custoTotal - S.valor)}</div><div class="s">${pct.format((r.custoTotal / S.valor - 1) * 100)}% sobre ${R(S.valor)}</div></div>
+    <div class="tile"><div class="k">Quitação prevista</div><div class="v">${rotuloMes(S.dataBase, obra.meses + fin.meses)}</div><div class="s">${anosMeses(obra.meses + fin.meses)} após a data-base</div></div>
+  </div>`;
+
+  html += `<section class="card"><h2>Saldo devedor ao longo do tempo</h2>
+    ${grafico(r)}
+    <div class="legend">${temObra ? '<span><i class="ob"></i>Obra (corrigido pelo INCC)</span>' : ''}<span><i></i>Com balões</span><span><i class="sem"></i>Sem balões</span><span><b></b>Mês de balão</span></div>
+  </section>`;
+
+  if (P > 0.005) {
+    html += `<section class="card"><h2>Financiamento com e sem balões</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th></th><th>Sem balões</th><th>Com balões</th><th>Diferença</th></tr></thead>
+        <tbody>
+          ${linhaComp('Primeira parcela', base.primeira, fin.primeira, R, true)}
+          ${linhaComp('Parcela no fim do prazo', base.fim, fin.fim, R, true)}
+          ${linhaComp('Número de parcelas', base.meses, fin.meses, (v) => String(Math.round(v)), true)}
+          ${linhaComp('Total em balões', base.totBaloes, fin.totBaloes, R, null)}
+          ${linhaComp('Total em juros', base.juros, fin.juros, R, true)}
+          ${linhaComp('Total pago (parcelas + balões)', base.pago + base.totBaloes, fin.pago + fin.totBaloes, R, true)}
+        </tbody>
+      </table></div></section>`;
+  }
+
+  if (temObra) {
+    const linhas = obra.rows.map((o) => `<tr class="${o.balao > 0 ? 'balao-row' : ''}${o.conhecido ? '' : ' proj'}"><td>${o.t}</td><td>${rotuloMes(S.dataBase, o.t)}</td><td class="idx">${pct4.format(o.indice * 100)}%${o.conhecido ? '' : '*'}</td><td>${fat.format(o.fator)}</td><td>${o.parcela > 0 ? R(o.parcela) : '—'}</td><td>${o.balao > 0 ? R(o.balao) : '—'}</td><td>${R(o.saldo)}</td></tr>`).join('');
+    html += `<section class="card"><details><summary><h2>Memória de cálculo da obra (${obra.meses} meses)</h2></summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Mês</th><th>Competência</th><th>INCC</th><th>Fator acumulado</th><th>Parcela corrigida</th><th>Balão corrigido</th><th>Saldo corrigido</th></tr></thead>
+        <tbody>${linhas}</tbody></table></div>
+      <p class="notes">* índice projetado. Fator acumulado = produto de (1 + INCC mensal) desde a data-base. Pagamento corrigido = valor na data-base × fator do mês.</p>
+      <div class="row-actions"><button type="button" class="btn ghost small" data-csv="obra">Baixar CSV da obra</button></div>
+    </details></section>`;
+  }
+
+  if (P > 0.005) {
+    const off = obra.meses;
+    const linhas = fin.rows.map((o) => `<tr class="${o.balao > 0 ? 'balao-row' : ''}"><td>${o.t}</td><td>${rotuloMes(S.dataBase, off + o.t)}</td>${S.correcaoPos ? `<td>${R(o.correcao)}</td>` : ''}<td>${R(o.parcela)}</td><td>${R(o.juros)}</td><td>${R(o.amort)}</td><td>${o.balao > 0 ? R(o.balao) : '—'}</td><td>${R(o.saldo)}</td></tr>`).join('');
+    html += `<section class="card"><details><summary><h2>Tabela do financiamento (${fin.meses} parcelas)</h2></summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Parcela</th><th>Competência</th>${S.correcaoPos ? '<th>Correção</th>' : ''}<th>Valor pago</th><th>Juros</th><th>Amortização</th><th>Balão</th><th>Saldo devedor</th></tr></thead>
+        <tbody>${linhas}</tbody></table></div>
+      <div class="row-actions"><button type="button" class="btn ghost small" data-csv="fin">Baixar CSV do financiamento</button></div>
+    </details></section>`;
+  }
+
+  html += `<p class="notes">Metodologia: na obra, o saldo do preço (preço menos sinal) é mantido em valores da data-base e atualizado pelo fator acumulado do INCC; cada parcela ou balão de obra é pago pelo valor da data-base multiplicado pelo fator do mês do pagamento, sem defasagem de índice. Após as chaves, o saldo corrigido é financiado com juros compostos e taxa mensal constante; havendo correção monetária, o saldo é atualizado antes dos juros e a prestação é corrigida pelo mesmo índice. O balão abate o saldo depois dos juros do mês. ${nConhecidos ? 'Os índices publicados informados devem ser conferidos com a série oficial da FGV IBRE.' : ''} Simulação para estudo: o contrato assinado prevalece, inclusive quanto ao índice, à defasagem e ao termo final da correção.</p>`;
+
+  out.innerHTML = html;
+}
+
+/* ---------- CSV ---------- */
+function baixarCSV(qual) {
+  if (!ultimo) return;
+  const f = (v) => v.toFixed(2).replace('.', ',');
+  let linhas;
+  if (qual === 'obra') {
+    linhas = ['mes;competencia;incc_pct;fator;parcela_corrigida;balao_corrigido;saldo_corrigido']
+      .concat(ultimo.obra.rows.map((o) => [o.t, rotuloMes(S.dataBase, o.t), (o.indice * 100).toFixed(4).replace('.', ','), o.fator.toFixed(6).replace('.', ','), f(o.parcela), f(o.balao), f(o.saldo)].join(';')));
+  } else {
+    const off = ultimo.obra.meses;
+    linhas = ['parcela;competencia;correcao;valor_pago;juros;amortizacao;balao;saldo']
+      .concat(ultimo.fin.rows.map((o) => [o.t, rotuloMes(S.dataBase, off + o.t), f(o.correcao), f(o.parcela), f(o.juros), f(o.amort), f(o.balao), f(o.saldo)].join(';')));
+  }
+  const blob = new Blob(['\ufeff' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = qual === 'obra' ? 'simulacao-obra-incc.csv' : 'simulacao-financiamento.csv';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ---------- simulações salvas ---------- */
+function abrirSalvas() {
+  const l = lerSalvas();
+  const ul = $('lista-salvas');
+  ul.innerHTML = l.length ? l.map((s, k) => `<li><div><div class="nm">${esc(s.nome)}</div><div class="dt">${esc(new Date(s.em).toLocaleString('pt-BR'))}</div></div>
+      <div class="btns"><button type="button" class="btn small" data-abrir="${k}">Abrir</button><button type="button" class="btn small danger" data-excluir="${k}">Excluir</button></div></li>`).join('')
+    : '<li class="empty" style="border:0">Nenhuma simulação salva neste navegador.</li>';
+  const d = $('dlg-salvas');
+  if (!d.open) d.showModal();
+}
+function salvarAtual() {
+  const nome = prompt('Nome da simulação:', `Imóvel ${R(S.valor)} — ${rotuloMes(S.dataBase, 0)}`);
+  if (!nome) return;
+  const l = lerSalvas();
+  l.unshift({ nome: nome.slice(0, 120), em: Date.now(), dados: clone(S) });
+  gravarSalvas(l.slice(0, 50));
+  toast('Simulação salva neste navegador.');
+}
+
+/* ---------- eventos ---------- */
+function aposMudanca() { calcular(); persistir(); }
+function onBalao(lista, rerender) {
+  return (e) => {
+    const t = e.target, k = t.getAttribute('data-k'), f = t.getAttribute('data-f');
+    if (k !== null && f) {
+      S[lista][+k][f] = f === 'modo' ? t.value : (+t.value || 0);
+      aposMudanca();
+    }
+  };
+}
+function onRemover(lista, rerender) {
+  return (e) => {
+    const k = e.target.getAttribute && e.target.getAttribute('data-del');
+    if (k === null || k === undefined) return;
+    S[lista].splice(+k, 1);
+    rerender();
+    aposMudanca();
+  };
+}
+
+function aplicarTema(t) {
+  if (t) document.documentElement.setAttribute('data-theme', t);
+  else document.documentElement.removeAttribute('data-theme');
+}
+
+function iniciar() {
+  const doLink = location.hash.startsWith('#s=') ? decodificar(location.hash.slice(3)) : null;
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(CHAVE_ATUAL)); } catch { /* ignora */ }
+  if (valido(doLink)) S = normalizar(doLink);
+  else if (valido(local)) S = normalizar(local);
+  if (doLink) history.replaceState(null, '', location.pathname + location.search);
+
+  let tema = null;
+  try { tema = localStorage.getItem(CHAVE_TEMA); } catch { /* ignora */ }
+  if (!tema && matchMedia('(prefers-color-scheme: dark)').matches) tema = 'dark';
+  aplicarTema(tema === 'dark' ? 'dark' : null);
+
+  preencher();
+  calcular();
+
+  for (const id of [...CAMPOS_NUM, 'dataBase', 'inccConhecidos']) $(id).addEventListener('input', aposMudanca);
+  $('sistema').addEventListener('change', aposMudanca);
+  for (const [box, lista, rr] of [['baloes', 'baloes', renderBaloes], ['baloesObra', 'baloesObra', renderBaloesObra]]) {
+    $(box).addEventListener('input', onBalao(lista));
+    $(box).addEventListener('change', onBalao(lista));
+    $(box).addEventListener('click', onRemover(lista, rr));
+  }
+  $('add-balao').addEventListener('click', () => { S.baloes.push({ mes: 12, valor: 5000, rep: 0, modo: 'prazo' }); renderBaloes(); aposMudanca(); });
+  $('add-anual').addEventListener('click', () => { S.baloes.push({ mes: 12, valor: 10000, rep: 12, modo: 'prazo' }); renderBaloes(); aposMudanca(); });
+  $('add-balao-obra').addEventListener('click', () => { S.baloesObra.push({ mes: Math.min(12, S.mesesObra || 1), valor: 10000, rep: 0 }); renderBaloesObra(); aposMudanca(); });
+
+  $('resultado').addEventListener('click', (e) => {
+    const q = e.target.getAttribute && e.target.getAttribute('data-csv');
+    if (q) baixarCSV(q);
+  });
+
+  $('bt-salvar').addEventListener('click', salvarAtual);
+  $('bt-abrir').addEventListener('click', abrirSalvas);
+  $('dlg-fechar').addEventListener('click', () => $('dlg-salvas').close());
+  $('lista-salvas').addEventListener('click', (e) => {
+    const a = e.target.getAttribute('data-abrir');
+    const x = e.target.getAttribute('data-excluir');
+    const l = lerSalvas();
+    if (a !== null && l[+a]) {
+      S = normalizar(l[+a].dados);
+      preencher(); aposMudanca();
+      $('dlg-salvas').close();
+      toast('Simulação aberta.');
+    } else if (x !== null && l[+x] && confirm(`Excluir "${l[+x].nome}"?`)) {
+      l.splice(+x, 1); gravarSalvas(l); abrirSalvas();
+    }
+  });
+  $('bt-link').addEventListener('click', async () => {
+    const url = location.origin + location.pathname + '#s=' + codificar(S);
+    try { await navigator.clipboard.writeText(url); toast('Link da simulação copiado.'); }
+    catch { prompt('Copie o link da simulação:', url); }
+  });
+  $('bt-imprimir').addEventListener('click', () => {
+    document.querySelectorAll('#resultado details').forEach((d) => { d.open = true; });
+    window.print();
+  });
+  $('bt-exemplo').addEventListener('click', () => {
+    if (!confirm('Substituir os dados atuais pelo exemplo?')) return;
+    S = clone(EXEMPLO); preencher(); aposMudanca();
+  });
+  $('bt-tema').addEventListener('click', () => {
+    const escuro = document.documentElement.getAttribute('data-theme') !== 'dark';
+    aplicarTema(escuro ? 'dark' : null);
+    try { localStorage.setItem(CHAVE_TEMA, escuro ? 'dark' : 'light'); } catch { /* ignora */ }
+  });
+}
+
+iniciar();

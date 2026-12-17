@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de Financiamento Imobiliário</title>
+<meta name="description" content="Simulador de financiamento imobiliário com fase de obra corrigida pelo INCC, financiamento pós-chaves em Tabela Price ou SAC, correção monetária e balões.">
+<meta name="theme-color" content="#0a2a4f">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/brand.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="appbar">
+  <div class="in">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">R$</div>
+      <div>
+        <h1>Simulador de Financiamento Imobiliário</h1>
+        <p>Obra com correção pelo INCC, financiamento pós-chaves em Price ou SAC e balões</p>
+      </div>
+    </div>
+    <nav class="actions" aria-label="Ações">
+      <button type="button" class="btn small cta" id="bt-salvar">Salvar simulação</button>
+      <button type="button" class="btn small" id="bt-abrir">Minhas simulações</button>
+      <button type="button" class="btn small" id="bt-link">Copiar link</button>
+      <button type="button" class="btn small" id="bt-imprimir">Imprimir / PDF</button>
+      <button type="button" class="btn small" id="bt-exemplo">Restaurar exemplo</button>
+      <button type="button" class="btn small" id="bt-tema" aria-label="Alternar tema claro e escuro">Tema</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <div class="stack" id="entradas">
+      <section class="card" aria-labelledby="t-imovel">
+        <h2 id="t-imovel"><span class="step">1</span>Imóvel e entrada</h2>
+        <div class="fields">
+          <div class="field full"><label for="valor">Preço do imóvel na data-base (R$)</label><input id="valor" type="number" inputmode="decimal" min="0" step="1000"></div>
+          <div class="field"><label for="sinal">Entrada / sinal (R$)</label><input id="sinal" type="number" inputmode="decimal" min="0" step="1000"><span class="hint">Paga na data-base, sem correção</span></div>
+          <div class="field"><label for="dataBase">Data-base do contrato</label><input id="dataBase" type="month"><span class="hint">Mês do índice já embutido no preço</span></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="t-obra">
+        <h2 id="t-obra"><span class="step obra">2</span>Fase de obra (até as chaves)</h2>
+        <p class="lead">O saldo do preço é corrigido mês a mês pelo INCC. As parcelas e os balões de obra são informados em valores da data-base e pagos corrigidos. Use 0 meses para imóvel pronto.</p>
+        <div class="fields">
+          <div class="field"><label for="mesesObra">Meses até as chaves</label><input id="mesesObra" type="number" inputmode="numeric" min="0" max="120" step="1"><span class="hint" id="chaves-em"></span></div>
+          <div class="field"><label for="inccProjetado">INCC projetado (% a.m.)</label><input id="inccProjetado" type="number" inputmode="decimal" step="0.01"><span class="hint" id="incc-ano"></span></div>
+          <div class="field"><label for="parcelaObra">Parcela mensal de obra (R$)</label><input id="parcelaObra" type="number" inputmode="decimal" min="0" step="100"></div>
+          <div class="field"><label for="qtdParcelasObra">Quantidade de parcelas de obra</label><input id="qtdParcelasObra" type="number" inputmode="numeric" min="0" max="120" step="1"></div>
+          <div class="field full"><label for="inccConhecidos">INCC já publicado, mês a mês (%)</label><textarea id="inccConhecidos" spellcheck="false"></textarea><span class="hint">Do 1º mês após a data-base em diante, separados por ponto e vírgula. Os meses seguintes usam o INCC projetado.</span></div>
+        </div>
+        <h3 style="font-size:.9rem;margin:16px 0 8px">Balões de obra (intermediárias)</h3>
+        <div id="baloesObra" class="baloes"></div>
+        <div class="btns">
+          <button type="button" id="add-balao-obra" class="btn ghost small">Adicionar balão de obra</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="t-fin">
+        <h2 id="t-fin"><span class="step">3</span>Financiamento pós-chaves</h2>
+        <div class="fields">
+          <div class="field"><label for="taxa">Juros (% a.m.)</label><input id="taxa" type="number" inputmode="decimal" min="0" step="0.01"><span class="hint" id="taxa-ano"></span></div>
+          <div class="field"><label for="prazo">Parcelas (meses)</label><input id="prazo" type="number" inputmode="numeric" min="1" max="600" step="1"><span class="hint" id="prazo-anos"></span></div>
+          <div class="field"><label for="sistema">Sistema de amortização</label>
+            <select id="sistema">
+              <option value="price">Tabela Price (parcela fixa)</option>
+              <option value="sac">SAC (parcela decrescente)</option>
+            </select>
+          </div>
+          <div class="field"><label for="correcaoPos">Correção monetária (% a.m.)</label><input id="correcaoPos" type="number" inputmode="decimal" step="0.01"><span class="hint" id="corr-ano">Ex.: IPCA projetado; 0 = sem correção</span></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="t-baloes">
+        <h2 id="t-baloes"><span class="step bl">4</span>Balões pós-chaves</h2>
+        <p class="lead">Pagamento extra feito com a parcela do mês indicado (contado a partir da 1ª parcela pós-chaves). Reduz o valor das parcelas seguintes ou o número de parcelas.</p>
+        <div id="baloes" class="baloes"></div>
+        <div class="btns">
+          <button type="button" id="add-balao" class="btn small">Adicionar balão</button>
+          <button type="button" id="add-anual" class="btn ghost small">Adicionar balão anual</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack" id="resultado" aria-live="polite"></div>
+  </div>
+</main>
+
+<footer class="footer">
+  Simulação para estudo. Não inclui seguros (MIP e DFI), tarifas, ITBI, emolumentos de cartório, nem juros de evolução de obra cobrados pelo banco. O contrato assinado prevalece.
+</footer>
+
+<dialog id="dlg-salvas" aria-labelledby="t-salvas">
+  <div class="hd"><h2 id="t-salvas" style="font-size:1rem">Minhas simulações</h2><button type="button" class="btn ghost small" id="dlg-fechar">Fechar</button></div>
+  <div class="bd"><ul class="saved" id="lista-salvas"></ul></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+/*
+ * Identidade visual (tokens de marca).
+ *
+ * Paleta provisória inspirada na Econet Editora (azul institucional e laranja de destaque).
+ * Para ajustar às cores oficiais, altere apenas as variáveis deste arquivo:
+ * --brand-900/700/500/100 (azul) e --accent-600/500/100 (laranja).
+ */
+:root {
+  --brand-900: #0a2a4f;
+  --brand-700: #0f4c8a;
+  --brand-500: #1f6fbf;
+  --brand-100: #e6eff9;
+  --accent-600: #d9690b;
+  --accent-500: #f28c1e;
+  --accent-100: #fdeedd;
+
+  --bg: #f3f6fa;
+  --surface: #ffffff;
+  --ink: #102033;
+  --muted: #56667a;
+  --line: #d6dee8;
+
+  --primary: var(--brand-700);
+  --primary-ink: #ffffff;
+  --header-bg: var(--brand-900);
+  --header-ink: #ffffff;
+  --accent: var(--accent-500);
+  --accent-strong: var(--accent-600);
+  --accent-ink: #1b1005;
+  --balao: var(--accent-600);
+  --balao-tint: var(--accent-100);
+  --obra: #5b7aa6;
+  --obra-tint: #eaf0f8;
+  --tint: var(--brand-100);
+  --good: #157a3b;
+  --bad: #b42318;
+
+  --display: "Montserrat", "Source Sans 3", system-ui, sans-serif;
+  --body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b1622;
+  --surface: #12212f;
+  --ink: #e6edf5;
+  --muted: #9fb1c4;
+  --line: #24384c;
+  --primary: #4f9be6;
+  --primary-ink: #04121f;
+  --header-bg: #071a30;
+  --accent: #f6a24a;
+  --accent-strong: #f6a24a;
+  --balao: #f6a24a;
+  --balao-tint: #3a2610;
+  --obra: #8fb0dc;
+  --obra-tint: #172a40;
+  --tint: #13304d;
+  --good: #4cc57a;
+  --bad: #ff8a7a;
+  color-scheme: dark;
+}

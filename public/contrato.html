@@ -26,6 +26,8 @@
 .doc .qr th { background: #e6e6e6; }
 .doc .qr td:first-child { width: 36%; font-weight: 600; background: #f3f3f3; }
 .doc .lacuna { background: #fff3c4; padding: 0 2px; }
+.doc .campo-lacuna { font: inherit; font-size: .95em; background: #fff3c4; border: 1px solid #c9a227; border-radius: 4px; padding: 1px 6px; max-width: 100%; color: #111; }
+.doc .campo-lacuna:disabled { opacity: .7; cursor: not-allowed; }
 .doc .assin { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px 40px; text-align: center; font-size: 10pt; }
 .doc .assin div { border-top: 1px solid #111; padding-top: 4px; }
 .doc .nota { font-size: 9pt; color: #555; }
@@ -54,6 +56,7 @@
       <a class="btn small ghost" id="bt-voltar" href="index.html">Voltar à simulação</a>
     </div>
     <div class="btns">
+      <button type="button" class="btn small" id="bt-salvar" hidden>Salvar campos e atualizar minuta</button>
       <button type="button" class="btn small ghost" id="bt-word">Baixar para Word (.doc)</button>
       <button type="button" class="btn small" id="bt-imprimir">Imprimir / PDF</button>
     </div>
@@ -61,6 +64,7 @@
   <div class="pendencias" id="pendencias"></div>
   <article class="doc" id="doc"><p>Carregando…</p></article>
 </main>
+<div class="toast" id="toast" role="status"></div>
 <footer class="footer barra"><strong data-versao>Versão</strong></footer>
 <script type="module" src="js/contrato.js"></script>
 </body>

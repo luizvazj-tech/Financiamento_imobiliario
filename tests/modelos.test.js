@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gerarContrato } from '../public/js/modelos.js';
+import { gerarContrato, CAMPOS_LACUNA } from '../public/js/modelos.js';
 
 const PARAMS = {
   instrumento: 'compraVenda', valor: 297000, sinal: 30000, dataBase: '2026-03', mesesObra: 24, inccProjetado: 0.5471,
@@ -67,4 +67,15 @@ test('confissão: juros simples, Lei de Usura e SAC', () => {
   assert.match(c.html, /sem capitalização/);
   assert.match(c.html, /Sistema de Amortização Constante/);
   assert.match(c.html, /duzentos e sessenta e sete mil reais/);
+});
+
+test('toda lacuna dos dois contratos tem campo de preenchimento mapeado', () => {
+  const vazio = { numero: 3, participante: { estadoCivil: 'casado(a)' }, imovel: { tipoUnidade: 'apartamento' }, contrato: {} };
+  for (const inst of ['compraVenda', 'confissao']) {
+    for (const mesesObra of [0, 24]) {
+      const c = gerarContrato({ sim: { ...vazio, parametros: { ...PARAMS, instrumento: inst, sistema: 'sac', taxa: 1, mesesObra } }, credor: {} });
+      const semCampo = c.pendencias.filter((r) => !CAMPOS_LACUNA[r]);
+      assert.deepEqual(semCampo, [], `${inst}/${mesesObra}`);
+    }
+  }
 });

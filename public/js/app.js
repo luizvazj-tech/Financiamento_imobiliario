@@ -1,6 +1,7 @@
 import { simularTudo, lerIndices, mensalParaAnual, entradasDeParametros, taxaMensalDe } from './core.js';
 import { aplicarRegras, INSTRUMENTOS, TETO_CONFISSAO_PADRAO } from './regras.js';
 import { api, usuarioAtual, formatarCpf, numeroSim } from './api.js';
+import { gerarContrato, OPCOES_LACUNA } from './modelos.js';
 import { VERSAO, ICONES, mostrarVersao } from './versao.js';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -31,6 +32,8 @@ let S = clone(EXEMPLO);
 let ultimo = null;
 let teto = TETO_CONFISSAO_PADRAO;
 let usuario = null;
+let credorDados = null;  // dados do credor (Garbosa) usados na minuta
+let rascunho = {};      // campos da minuta editados na aba "Dados do contrato" e ainda não gravados
 let reg = null; // registro do cadastro carregado (número, participante, imóvel)
 
 const CAMPOS_NUM = ['valor', 'sinal', 'mesesObra', 'inccProjetado', 'parcelaObra', 'qtdParcelasObra', 'taxa', 'prazo', 'correcaoPos', 'taxaAdm', 'valorAvaliacao', 'mip', 'dfi'];
@@ -386,6 +389,7 @@ function calcular() {
   html += `<p class="emissao">Sistema simulador, versão ${VERSAO}. Simulação${reg ? ' nº ' + numeroSim(reg.numero) : ''} emitida em ${new Date().toLocaleString('pt-BR')}${usuario ? ' por ' + esc(usuario.nome) : ''}. Valores estimados com base nos índices informados.</p>`;
   html += `<p class="notes" data-aba="premissas">Metodologia: na obra, o saldo do preço (preço menos sinal) é mantido em valores da data-base e atualizado pelo fator acumulado do INCC; cada parcela ou balão de obra é pago pelo valor da data-base multiplicado pelo fator do mês do pagamento, sem defasagem de índice. Após as chaves, o saldo corrigido é financiado com juros compostos e taxa mensal constante; havendo correção monetária, o saldo é atualizado antes dos juros e a prestação é corrigida pelo mesmo índice. O balão abate o saldo depois dos juros do mês. ${nConhecidos ? 'Os índices publicados informados devem ser conferidos com a série oficial da FGV IBRE.' : ''} Simulação para estudo: o contrato assinado prevalece, inclusive quanto ao índice, à defasagem e ao termo final da correção.</p>`;
 
+  if (usuario) html += `<section class="no-print" data-aba="contrato">${painelContrato(rg)}</section>`;
   out.innerHTML = html;
   montarAbas(out, temObra, P > 0.005);
   ribbon(r, temEnc);
@@ -398,9 +402,10 @@ const ABAS = [
   ['obra', 'Obra e INCC', 'Correção mensal pelo INCC da data-base até a entrega das chaves.'],
   ['financiamento', 'Financiamento', 'Prestações mês a mês após a entrega das chaves.'],
   ['premissas', 'Premissas e metodologia', 'Dados informados e critérios de cálculo.'],
+  ['contrato', 'Dados do contrato', 'Campos exigidos pela minuta do instrumento escolhido. A lista muda conforme o instrumento, o sistema de amortização, o tipo de unidade e o estado civil.'],
 ];
 function montarAbas(out, temObra, temFin) {
-  const disponiveis = ABAS.filter(([id]) => (id !== 'obra' || temObra) && (id !== 'financiamento' || temFin));
+  const disponiveis = ABAS.filter(([id]) => (id !== 'obra' || temObra) && (id !== 'financiamento' || temFin) && (id !== 'contrato' || usuario));
   if (!disponiveis.some(([id]) => id === abaAtual)) abaAtual = 'resumo';
   const nav = document.createElement('div');
   nav.className = 'tabs-res';
@@ -411,6 +416,7 @@ function montarAbas(out, temObra, temFin) {
     const pane = document.createElement('div');
     pane.className = 'pane';
     pane.dataset.pane = id;
+    if (id === 'contrato') pane.classList.add('no-print');
     pane.hidden = id !== abaAtual;
     pane.innerHTML = `<h2>${nome}</h2><p class="lead">${lead}</p>`;
     panes[id] = pane;
@@ -622,8 +628,80 @@ async function excluirRegistro() {
   } catch (e) { toast(e.message); }
 }
 
+/* ---------- aba "Dados do contrato": campos da minuta conforme a escolha do usuário ---------- */
+const SECOES = [['participante', 'Comprador / devedor'], ['imovel', 'Imóvel'], ['contrato', 'Condições do contrato'], ['credor', 'Credor (Garbosa) · somente administrador altera']];
+
+function dadosMinuta() {
+  const d = { participante: { ...(reg?.participante || {}) }, imovel: { ...(reg?.imovel || {}) }, contrato: { ...(reg?.contrato || {}) }, credor: { ...(credorDados || {}) } };
+  for (const [k, v] of Object.entries(rascunho)) { const [a, b] = k.split('.'); d[a][b] = v; }
+  return d;
+}
+
+function painelContrato(rg) {
+  const d = dadosMinuta();
+  let g;
+  try {
+    g = gerarContrato({ sim: { numero: reg?.numero || 0, titulo: reg?.titulo, parametros: clone(S), participante: d.participante, imovel: d.imovel, contrato: d.contrato }, credor: d.credor, teto });
+  } catch (e) { return `<div class="alert"><strong>Não foi possível montar os campos da minuta.</strong>${esc(e.message)}</div>`; }
+  const admin = usuario?.papel === 'admin';
+  const falta = new Set(g.pendencias);
+  let h = `<p class="lead" style="margin-top:0"><strong>${esc(g.titulo)}.</strong> ${g.pendencias.length ? `${g.pendencias.length} campo(s) ainda vazio(s), destacados abaixo.` : 'Todos os campos da minuta estão preenchidos.'} Ao salvar, os dados vão para o cadastro${reg ? ` da simulação nº ${numeroSim(reg.numero)}` : ' e a simulação recebe um número'}.</p>`;
+  if (rg.bloqueios.length) h += `<div class="alert"><strong>O contrato só poderá ser gerado depois de corrigidos os parâmetros.</strong>${rg.bloqueios.join(' ')}</div>`;
+  if (g.alertas.length) h += `<div class="aviso">${g.alertas.map(esc).join(' ')}</div>`;
+  for (const [sec, nome] of SECOES) {
+    const campos = g.usados.filter((u) => u.campo.startsWith(sec + '.'));
+    if (!campos.length) continue;
+    h += `<h3 class="sub" style="margin:18px 0 8px">${nome}</h3><div class="fields">`;
+    for (const { campo, rotulo } of campos) {
+      const chave = campo.split('.')[1];
+      let v = d[sec][chave] ?? '';
+      if (/cpf/i.test(chave)) v = formatarCpf(v);
+      const bloqueado = sec === 'credor' && !admin ? ' disabled' : '';
+      const cls = `campo-minuta${falta.has(rotulo) ? ' falta' : ''}`;
+      const id = 'm-' + campo.replace('.', '-');
+      const ctrl = OPCOES_LACUNA[campo]
+        ? `<select id="${id}" class="${cls}" data-campo="${campo}"${bloqueado}><option value="">—</option>${OPCOES_LACUNA[campo].map(([o, t]) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+        : `<input id="${id}" class="${cls}" data-campo="${campo}" value="${esc(v)}" maxlength="500" autocomplete="off"${bloqueado}>`;
+      const rot = rotulo.charAt(0).toUpperCase() + rotulo.slice(1);
+      h += `<div class="field${/descrição|ônus|garantia|qualificação|forma de pagamento/.test(rotulo) ? ' full' : ''}"><label for="${id}">${esc(rot)}</label>${ctrl}</div>`;
+    }
+    h += '</div>';
+  }
+  h += `<div class="row-actions" style="margin-top:16px"><button type="button" class="btn" id="bt-salvar-minuta">${reg ? `Salvar no cadastro nº ${numeroSim(reg.numero)}` : 'Salvar no cadastro e gerar número'}</button>${reg ? ` <a class="btn ghost" href="contrato.html?n=${reg.numero}">Abrir minuta</a>` : ''}</div>`;
+  return h;
+}
+
+async function salvarMinuta() {
+  lerEntradas();
+  const d = dadosMinuta();
+  const credorAlterado = Object.keys(rascunho).some((k) => k.startsWith('credor.'));
+  if (!String(d.participante.nome || '').trim()) { toast('Informe o nome do participante.'); return; }
+  try {
+    if (credorAlterado && usuario?.papel === 'admin') credorDados = await api('PUT', '/api/config/credor', d.credor);
+    const corpo = { titulo: reg?.titulo || '', participante: d.participante, imovel: d.imovel, contrato: d.contrato, parametros: clone(S) };
+    reg = reg ? await api('PUT', '/api/simulacoes/' + reg.numero, corpo) : await api('POST', '/api/simulacoes', corpo);
+    rascunho = {};
+    history.replaceState(null, '', location.pathname + '?n=' + reg.numero);
+    mostrarRegistro();
+    calcular();
+    toast(`Dados do contrato gravados na simulação nº ${numeroSim(reg.numero)}.`);
+  } catch (e) { toast(e.message); }
+}
+
+$('resultado').addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.classList?.contains('campo-minuta')) { rascunho[t.dataset.campo] = t.value; t.classList.toggle('falta', !t.value.trim()); }
+});
+$('resultado').addEventListener('change', (e) => {
+  const t = e.target;
+  // Escolhas que mudam a lista de campos (estado civil, tipo de unidade) redesenham a aba.
+  if (t.tagName === 'SELECT' && t.classList.contains('campo-minuta')) { rascunho[t.dataset.campo] = t.value; calcular(); }
+});
+$('resultado').addEventListener('click', (e) => { if (e.target.closest('#bt-salvar-minuta')) salvarMinuta(); });
+
 async function conectarServidor() {
   usuario = await usuarioAtual();
+  if (usuario) { try { credorDados = await api('GET', '/api/config/credor'); } catch { /* sem acesso */ } }
   try { teto = (await api('GET', '/api/regras')).tetoConfissao || teto; calcular(); } catch { /* modo estático */ }
   if (!usuario) {
     const a = $('bt-cadastro'); a.hidden = false; a.textContent = 'Entrar';

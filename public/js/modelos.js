@@ -42,16 +42,58 @@ function somaMes(ym, k) {
 const competencia = (ym, k) => { const { y, m } = somaMes(ym, k); return `${MES3[m]}/${y}`; };
 const mesAno = (ym, k) => { const { y, m } = somaMes(ym, k); return `${MESES[m]} de ${y}`; };
 
+/**
+ * Onde cada lacuna é gravada: seção (participante, imovel, contrato ou credor) e campo.
+ * Permite preencher as lacunas diretamente na tela do contrato.
+ */
+export const CAMPOS_LACUNA = {
+  'razão social do credor': 'credor.razaoSocial', 'CNPJ do credor': 'credor.cnpj', 'endereço da sede do credor': 'credor.endereco',
+  'cidade/UF da sede': 'credor.cidadeUf', 'forma de representação': 'credor.representacao', 'representante legal do credor': 'credor.representante',
+  'qualificação do representante': 'credor.representanteQualificacao', foro: 'credor.foro',
+  'nome do participante': 'participante.nome', nacionalidade: 'participante.nacionalidade', 'estado civil': 'participante.estadoCivil',
+  'regime de bens': 'participante.regimeBens', profissão: 'participante.profissao', RG: 'participante.rg', 'órgão emissor do RG': 'participante.rgOrgao',
+  'CPF do participante': 'participante.cpf', 'endereço do participante': 'participante.endereco', 'cidade/UF do participante': 'participante.cidadeUf',
+  CEP: 'participante.cep', 'e-mail do participante': 'participante.email', empregador: 'participante.empregador', 'matrícula funcional': 'participante.matricula',
+  'nome do cônjuge': 'participante.conjugeNome', 'CPF do cônjuge': 'participante.conjugeCpf', 'RG do cônjuge': 'participante.conjugeRg',
+  'nacionalidade do cônjuge': 'participante.conjugeNacionalidade', 'profissão do cônjuge': 'participante.conjugeProfissao',
+  'tipo de unidade': 'imovel.tipoUnidade', 'descrição do imóvel conforme a matrícula': 'imovel.descricao', unidade: 'imovel.unidade',
+  empreendimento: 'imovel.empreendimento', 'endereço do imóvel': 'imovel.endereco', 'área do imóvel': 'imovel.areaPrivativa', 'área privativa': 'imovel.areaPrivativa',
+  'vagas de garagem': 'imovel.vagas', 'vagas de garagem (ou “não há”)': 'imovel.vagas', 'fração ideal': 'imovel.fracaoIdeal', 'matrícula do imóvel': 'imovel.matricula',
+  'ofício do Registro de Imóveis (ex.: 1º)': 'imovel.oficioRI', 'comarca do Registro de Imóveis': 'imovel.comarcaRI', 'Cartório de Registro de Imóveis': 'imovel.cartorio',
+  'inscrição imobiliária': 'imovel.inscricaoImobiliaria', 'título aquisitivo (R-/AV-)': 'imovel.tituloAquisitivo',
+  'registro do loteamento ou da incorporação': 'imovel.registroIncorporacao', 'registro da incorporação': 'imovel.registroIncorporacao',
+  'patrimônio de afetação (sim/não)': 'imovel.afetacao', 'habite-se': 'imovel.habitese', 'CND da obra': 'imovel.cndObra', 'ônus ressalvados (ou “nenhum”)': 'imovel.onus',
+  'data e forma de pagamento da entrada': 'contrato.entradaForma', 'data da primeira parcela': 'contrato.primeiraParcela', 'dia de vencimento': 'contrato.vencimentoDia',
+  'índice de correção monetária': 'contrato.indice', 'índice substituto': 'contrato.indiceSubstituto', 'prazo de carência (dias)': 'contrato.carencia',
+  'valor do imóvel para leilão': 'contrato.valorLeilao', 'valor de avaliação para leilão': 'contrato.valorLeilao', 'valor da corretagem': 'contrato.corretagemValor',
+  'responsável pela corretagem': 'contrato.corretagemResponsavel', 'beneficiário da corretagem': 'contrato.corretagemBeneficiario',
+  'data ou condição de entrega da posse': 'contrato.posse', 'local de assinatura': 'contrato.local', 'data de assinatura': 'contrato.data',
+  'número de parcelas para vencimento antecipado': 'contrato.parcelasVencimento', 'garantia (descrever ou declarar que não há)': 'contrato.garantia',
+  'percentual da pena convencional (até 25% ou 50% se houver patrimônio de afetação)': 'contrato.penaDistrato',
+};
+
+export /** Campos com opções fixas: a lacuna vira uma lista de escolha. */
+const OPCOES_LACUNA = {
+  'imovel.tipoUnidade': [['lote', 'lote'], ['casa', 'casa pronta'], ['apartamento', 'apartamento pronto']],
+  'participante.estadoCivil': ['solteiro(a)', 'casado(a)', 'em união estável', 'divorciado(a)', 'separado(a) judicialmente', 'viúvo(a)'].map((v) => [v, v]),
+  'imovel.afetacao': [['sim', 'sim'], ['não', 'não']],
+};
+
 /** Cria o contexto de preenchimento, que registra as lacunas encontradas. */
 function contexto() {
   const pend = [];
+  const usados = [];
+  const U = (rotulo) => { const c = CAMPOS_LACUNA[rotulo]; if (c && !usados.some((u) => u.campo === c)) usados.push({ campo: c, rotulo }); };
   const L = (v, rotulo) => {
+    U(rotulo);
     const t = v == null ? '' : String(v).trim();
     if (t) return esc(t);
     if (!pend.includes(rotulo)) pend.push(rotulo);
-    return `<span class="lacuna">[${esc(rotulo)}]</span>`;
+    const campo = CAMPOS_LACUNA[rotulo];
+    return `<span class="lacuna"${campo ? ` data-campo="${campo}"` : ''} data-rotulo="${esc(rotulo)}">[${esc(rotulo)}]</span>`;
   };
-  return { pend, L };
+  L.U = U;
+  return { pend, L, usados };
 }
 
 function qualificacaoCredor(c, L) {
@@ -129,6 +171,7 @@ function cvConjuge(pt, L) {
 }
 
 function cvTipo(im, L) {
+  L.U('tipo de unidade');
   const t = String(im.tipoUnidade || '');
   const op = [['lote', 'lote'], ['casa', 'casa pronta'], ['apartamento', 'apartamento pronto']];
   if (!op.some(([k]) => k === t)) L('', 'tipo de unidade');
@@ -142,6 +185,8 @@ function cvImovel(im, L) {
   partes.push(`área de ${L(im.areaPrivativa, 'área do imóvel')} m²`);
   partes.push(`situado em ${L(im.endereco, 'endereço do imóvel')}`);
   const apto = im.tipoUnidade === 'apartamento';
+  L.U('vagas de garagem (ou “não há”)');
+  if (apto || im.tipoUnidade === 'lote') L.U('fração ideal');
   if (im.tipoUnidade !== 'lote' || im.vagas) partes.push(`vagas: ${L(im.vagas, 'vagas de garagem (ou “não há”)')}`);
   if (apto || im.fracaoIdeal) partes.push(`fração ideal: ${L(im.fracaoIdeal, 'fração ideal')}`);
   return partes.join('; ');
@@ -149,6 +194,7 @@ function cvImovel(im, L) {
 
 function cvTitulo(im, L) {
   const lote = im.tipoUnidade === 'lote';
+  L.U('habite-se'); L.U('CND da obra');
   return [
     L(im.tituloAquisitivo, 'título aquisitivo (R-/AV-)'),
     L(im.registroIncorporacao, 'registro do loteamento ou da incorporação'),
@@ -206,10 +252,12 @@ function modeloCompraVenda({ sim, credor, calc, L, alertas }) {
     + semCorr.obra.rows.reduce((s, r) => s + (r.parcela || 0) + (r.balao || 0), 0)
     + semCorr.fin.rows.reduce((s, r) => s + r.parcela + (r.balao || 0), 0);
 
+  L.U('data da primeira parcela');
   let primeira = k.primeiraParcela ? esc(k.primeiraParcela) : '';
   if (!primeira && k.vencimentoDia) primeira = `${esc(k.vencimentoDia)} de ${mesAno(p.dataBase, obra.meses + 1)} (estimada)`;
   if (!primeira) primeira = L('', 'data da primeira parcela');
 
+  L.U('valor do imóvel para leilão'); L.U('valor da corretagem');
   const leilao = lerValorBR(k.valorLeilao);
   const corr = lerValorBR(k.corretagemValor);
   const corretagem = corr === 0
@@ -217,6 +265,7 @@ function modeloCompraVenda({ sim, credor, calc, L, alertas }) {
     : `R$ ${Number.isFinite(corr) ? Rv(corr) : L('', 'valor da corretagem')}, a cargo de ${L(k.corretagemResponsavel, 'responsável pela corretagem')}, beneficiário ${L(k.corretagemBeneficiario, 'beneficiário da corretagem')}`;
 
   const sede = [credor.endereco, credor.cidadeUf].filter((x) => String(x || '').trim()).join(', ');
+  L.U('representante legal do credor'); L.U('qualificação do representante');
   const repres = credor.representante ? `${esc(credor.representante)}${credor.representanteQualificacao ? ', ' + esc(credor.representanteQualificacao) : ''}` : L('', 'representante legal do credor');
   const razao = credor.razaoSocial || 'GARBOSA EMPREENDIMENTOS IMOBILIÁRIOS LTDA.';
   const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
@@ -418,7 +467,7 @@ ${cronograma(p, calc)}`;
  * alertas: divergências entre a simulação e a minuta-matriz (o texto não é alterado).
  */
 export function gerarContrato({ sim, credor, teto = 1 }) {
-  const { pend, L } = contexto();
+  const { pend, L, usados } = contexto();
   const alertas = [];
   const calc = simularTudo(entradasDeParametros(sim.parametros));
   const confissao = sim.parametros.instrumento === 'confissao';
@@ -428,5 +477,6 @@ export function gerarContrato({ sim, credor, teto = 1 }) {
     html,
     pendencias: pend,
     alertas,
+    usados, // campos que a minuta escolhida utiliza, em ordem: [{ campo: 'secao.chave', rotulo }]
   };
 }

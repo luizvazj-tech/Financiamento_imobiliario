@@ -1,6 +1,6 @@
 {
   "name": "financiamento-imobiliario",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "private": true,
   "description": "Simulador de financiamento imobiliário com fase de obra corrigida pelo INCC, Tabela Price, SAC e balões.",
   "type": "module",

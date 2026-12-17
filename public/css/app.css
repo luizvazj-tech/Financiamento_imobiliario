@@ -262,3 +262,7 @@ dialog { border-radius: var(--r-lg); box-shadow: var(--sh-2); }
   details:not([open]) > *:not(summary) { display: block; }
   thead th { position: static; }
 }
+
+/* Campos da minuta (aba "Dados do contrato" e tela do contrato) */
+.campo-minuta.falta { background: var(--accent-100); border-color: var(--accent); }
+:root[data-theme="dark"] .campo-minuta.falta { background: var(--balao-tint); }

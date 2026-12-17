@@ -1,4 +1,4 @@
-import { simularTudo, lerIndices, mensalParaAnual } from './core.js';
+import { simularTudo, lerIndices, mensalParaAnual, entradasDeParametros, taxaMensalDe } from './core.js';
 import { aplicarRegras, INSTRUMENTOS, TETO_CONFISSAO_PADRAO } from './regras.js';
 import { api, usuarioAtual, formatarCpf, numeroSim } from './api.js';
 import { VERSAO, ICONES, mostrarVersao } from './versao.js';
@@ -22,7 +22,8 @@ const EXEMPLO = {
   mesesObra: 24, inccProjetado: 0.5471, inccConhecidos: '1,04; 0,77; 0,85; 0,62; 0,85; 0,25; 0,35; 0,30',
   parcelaObra: 1000, qtdParcelasObra: 24,
   baloesObra: [{ mes: 12, valor: 10000, rep: 12 }],
-  taxa: 0.99, prazo: 240, sistema: 'price', correcaoPos: 0,
+  taxa: 0.99, taxaTipo: 'mensal', prazo: 240, sistema: 'price', correcaoPos: 0,
+  taxaAdm: 0, valorAvaliacao: 0, mip: 0, dfi: 0,
   baloes: [{ mes: 12, valor: 10000, rep: 12, modo: 'prazo' }],
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -32,9 +33,9 @@ let teto = TETO_CONFISSAO_PADRAO;
 let usuario = null;
 let reg = null; // registro do cadastro carregado (número, participante, imóvel)
 
-const CAMPOS_NUM = ['valor', 'sinal', 'mesesObra', 'inccProjetado', 'parcelaObra', 'qtdParcelasObra', 'taxa', 'prazo', 'correcaoPos'];
-const CAMPOS_MOEDA = new Set(['valor', 'sinal', 'parcelaObra']);
-const CAMPOS_PCT = new Set(['inccProjetado', 'taxa', 'correcaoPos']);
+const CAMPOS_NUM = ['valor', 'sinal', 'mesesObra', 'inccProjetado', 'parcelaObra', 'qtdParcelasObra', 'taxa', 'prazo', 'correcaoPos', 'taxaAdm', 'valorAvaliacao', 'mip', 'dfi'];
+const CAMPOS_MOEDA = new Set(['valor', 'sinal', 'parcelaObra', 'taxaAdm', 'valorAvaliacao']);
+const CAMPOS_PCT = new Set(['inccProjetado', 'taxa', 'correcaoPos', 'mip', 'dfi']);
 
 /* ---------- formato brasileiro nos campos (R$, ponto de milhar, vírgula decimal) ---------- */
 const brlCampo = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -129,6 +130,8 @@ function preencher() {
   $('inccConhecidos').value = S.inccConhecidos;
   $('sistema').value = S.sistema;
   $('instrumento').value = S.instrumento || 'compraVenda';
+  $('taxaTipo').value = S.taxaTipo || 'mensal';
+  if (!S.valorAvaliacao) $('valorAvaliacao').value = '';
   renderBaloes();
   renderBaloesObra();
 }
@@ -144,6 +147,7 @@ function lerEntradas() {
   S.inccConhecidos = $('inccConhecidos').value;
   S.sistema = $('sistema').value;
   S.instrumento = $('instrumento').value;
+  S.taxaTipo = $('taxaTipo').value;
 }
 
 /** Aplica as regras do instrumento e mostra avisos e bloqueios. */
@@ -248,17 +252,16 @@ function linhaComp(rotulo, a, b, fmt, menorEhMelhor) {
 
 /* ---------- cálculo e resultado ---------- */
 function entradasCore() {
-  return {
-    valor: S.valor, sinal: S.sinal,
-    mesesObra: S.mesesObra, inccProjetado: S.inccProjetado / 100, inccConhecidos: lerIndices(S.inccConhecidos),
-    parcelaObra: S.parcelaObra, qtdParcelasObra: S.qtdParcelasObra, baloesObra: S.baloesObra,
-    taxa: S.taxa / 100, prazo: S.prazo, sistema: S.sistema, correcaoPos: S.correcaoPos / 100, baloes: S.baloes,
-  };
+  return entradasDeParametros(S);
 }
 
 function calcular() {
   lerEntradas();
-  $('taxa-ano').textContent = 'equivale a ' + pct.format(mensalParaAnual(S.taxa / 100) * 100) + '% a.a.';
+  const iM = taxaMensalDe(S.taxa, S.taxaTipo);
+  $('taxa-rotulo').textContent = S.taxaTipo === 'mensal' ? 'Juros (% a.m.)' : S.taxaTipo === 'anualNominal' ? 'Juros nominais (% a.a.)' : 'Juros efetivos (% a.a.)';
+  $('taxa-ano').textContent = S.taxaTipo === 'mensal'
+    ? 'equivale a ' + pct.format(mensalParaAnual(iM) * 100) + '% a.a. efetivos'
+    : 'equivale a ' + pct4.format(iM * 100) + '% a.m.' + (S.taxaTipo === 'anualNominal' ? ' e ' + pct.format(mensalParaAnual(iM) * 100) + '% a.a. efetivos' : '');
   $('incc-ano').textContent = 'equivale a ' + pct.format(mensalParaAnual(S.inccProjetado / 100) * 100) + '% a.a.';
   $('corr-ano').textContent = S.correcaoPos ? 'equivale a ' + pct.format(mensalParaAnual(S.correcaoPos / 100) * 100) + '% a.a.' : 'Ex.: IPCA projetado; 0 = sem correção';
   $('prazo-anos').textContent = anosMeses(S.prazo);
@@ -275,6 +278,7 @@ function calcular() {
   const temObra = obra.meses > 0;
   const temBalao = S.baloes.some((b) => +b.valor > 0);
   const nConhecidos = lerIndices(S.inccConhecidos).length;
+  const temEnc = S.taxaAdm > 0 || S.mip > 0 || S.dfi > 0;
   let html = '';
   for (const b of rg.bloqueios) html += `<div class="alert no-print"><strong>O contrato não poderá ser gerado com estes parâmetros.</strong>${b}</div>`;
 
@@ -287,7 +291,8 @@ function calcular() {
     <tr><td>INCC: publicados / projetado</td><td>${Math.min(nConhecidos, S.mesesObra)} meses / ${pct4.format(S.inccProjetado)}% a.m.</td></tr>
     <tr><td>Parcelas de obra</td><td>${S.qtdParcelasObra} × ${R(S.parcelaObra)} (data-base)</td></tr>
     <tr><td>Balões de obra</td><td>${S.baloesObra.filter((b) => +b.valor > 0).map((b) => `${R(+b.valor)} no mês ${b.mes}${+b.rep ? ' (a cada ' + b.rep + ' meses)' : ''}`).join('; ') || 'não há'}</td></tr>
-    <tr><td>Juros pós-chaves</td><td>${pct.format(S.taxa)}% a.m. (${pct.format(mensalParaAnual(S.taxa / 100) * 100)}% a.a.)</td></tr>
+    <tr><td>Juros pós-chaves</td><td>${pct4.format(iM * 100)}% a.m. (${S.taxaTipo === 'anualNominal' ? pct.format(S.taxa) + '% a.a. nominais; ' : ''}${pct.format(mensalParaAnual(iM) * 100)}% a.a. efetivos)</td></tr>
+    <tr><td>Encargos mensais</td><td>${temEnc ? `taxa de administração ${R(S.taxaAdm)}; MIP ${pct4.format(S.mip)}% a.m. do saldo; DFI ${pct4.format(S.dfi)}% a.m. sobre ${R(S.valorAvaliacao || S.valor)}` : 'não informados'}</td></tr>
     <tr><td>Correção monetária pós-chaves</td><td>${pct.format(S.correcaoPos)}% a.m.</td></tr>
     <tr><td>Prazo e sistema</td><td>${S.prazo} meses, ${S.sistema === 'price' ? 'Tabela Price' : 'SAC'}</td></tr>
     <tr><td>Balões pós-chaves</td><td>${S.baloes.filter((b) => +b.valor > 0).map((b) => `${R(+b.valor)} na parcela ${b.mes}${+b.rep ? ' (a cada ' + b.rep + ' meses)' : ''}, reduz ${b.modo === 'parcela' ? 'a parcela' : 'o prazo'}`).join('; ') || 'não há'}</td></tr>
@@ -323,6 +328,9 @@ function calcular() {
       <div class="tile"><div class="k">Parcela no fim do prazo</div><div class="v">${R(fin.fim)}</div><div class="s">${S.sistema === 'price' ? 'após balões que reduzem a parcela' : 'última parcela cheia'}</div></div>
       <div class="tile"><div class="k">Número de parcelas</div><div class="v">${fin.meses}</div><div class="s">${anosMeses(fin.meses)}</div></div>
       <div class="tile"><div class="k">Total em juros</div><div class="v">${R(fin.juros)}</div><div class="s">sem balões: ${R(base.juros)}</div></div>
+      ${temEnc ? `<div class="tile main"><div class="k">1ª prestação com encargos</div><div class="v">${R(fin.primeiraTotal)}</div><div class="s">seguros ${R(fin.rows[0]?.seguro || 0)} + taxa ${R(S.taxaAdm)}</div></div>
+      <div class="tile"><div class="k">Última prestação com encargos</div><div class="v">${R(fin.ultimaTotal)}</div><div class="s">seguros e taxa: ${R(fin.totSeguros + fin.totAdm)} no prazo</div></div>` : ''}
+      <div class="tile"><div class="k">Custo efetivo total (CET)</div><div class="v">${pct.format(mensalParaAnual(fin.cet) * 100)}% a.a.</div><div class="s">${pct4.format(fin.cet * 100)}% a.m., ${temEnc ? 'com' : 'sem'} encargos</div></div>
       ${S.correcaoPos ? `<div class="tile"><div class="k">Correção monetária</div><div class="v">${R(fin.totCorrecao)}</div><div class="s">acrescida ao saldo no prazo</div></div>` : ''}
     </div>`;
   }
@@ -366,10 +374,10 @@ function calcular() {
 
   if (P > 0.005) {
     const off = obra.meses;
-    const linhas = fin.rows.map((o) => `<tr class="${o.balao > 0 ? 'balao-row' : ''}"><td>${o.t}</td><td>${rotuloMes(S.dataBase, off + o.t)}</td>${S.correcaoPos ? `<td>${R(o.correcao)}</td>` : ''}<td>${R(o.parcela)}</td><td>${R(o.juros)}</td><td>${R(o.amort)}</td><td>${o.balao > 0 ? R(o.balao) : '—'}</td><td>${R(o.saldo)}</td></tr>`).join('');
+    const linhas = fin.rows.map((o) => `<tr class="${o.balao > 0 ? 'balao-row' : ''}"><td>${o.t}</td><td>${rotuloMes(S.dataBase, off + o.t)}</td>${S.correcaoPos ? `<td>${R(o.correcao)}</td>` : ''}<td>${R(o.parcela)}</td><td>${R(o.juros)}</td><td>${R(o.amort)}</td>${temEnc ? `<td>${R(o.seguro)}</td><td>${R(o.adm)}</td><td><strong>${R(o.total)}</strong></td>` : ''}<td>${o.balao > 0 ? R(o.balao) : '—'}</td><td>${R(o.saldo)}</td></tr>`).join('');
     html += `<section class="card"><details><summary><h2>Tabela do financiamento (${fin.meses} parcelas)</h2></summary>
       <div class="scroll"><table>
-        <thead><tr><th>Parcela</th><th>Competência</th>${S.correcaoPos ? '<th>Correção</th>' : ''}<th>Valor pago</th><th>Juros</th><th>Amortização</th><th>Balão</th><th>Saldo devedor</th></tr></thead>
+        <thead><tr><th>Parcela</th><th>Competência</th>${S.correcaoPos ? '<th>Correção</th>' : ''}<th>${temEnc ? 'Amort. + juros' : 'Valor pago'}</th><th>Juros</th><th>Amortização</th>${temEnc ? '<th>Seguros</th><th>Taxa adm.</th><th>Prestação total</th>' : ''}<th>Balão</th><th>Saldo devedor</th></tr></thead>
         <tbody>${linhas}</tbody></table></div>
       <div class="row-actions"><button type="button" class="btn ghost small" data-csv="fin">Baixar CSV do financiamento</button></div>
     </details></section>`;
@@ -391,8 +399,8 @@ function baixarCSV(qual) {
       .concat(ultimo.obra.rows.map((o) => [o.t, rotuloMes(S.dataBase, o.t), (o.indice * 100).toFixed(4).replace('.', ','), o.fator.toFixed(6).replace('.', ','), f(o.parcela), f(o.balao), f(o.saldo)].join(';')));
   } else {
     const off = ultimo.obra.meses;
-    linhas = ['parcela;competencia;correcao;valor_pago;juros;amortizacao;balao;saldo']
-      .concat(ultimo.fin.rows.map((o) => [o.t, rotuloMes(S.dataBase, off + o.t), f(o.correcao), f(o.parcela), f(o.juros), f(o.amort), f(o.balao), f(o.saldo)].join(';')));
+    linhas = ['parcela;competencia;correcao;amortizacao_mais_juros;juros;amortizacao;seguros;taxa_adm;prestacao_total;balao;saldo']
+      .concat(ultimo.fin.rows.map((o) => [o.t, rotuloMes(S.dataBase, off + o.t), f(o.correcao), f(o.parcela), f(o.juros), f(o.amort), f(o.seguro), f(o.adm), f(o.total), f(o.balao), f(o.saldo)].join(';')));
   }
   const blob = new Blob(['\ufeff' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
@@ -460,6 +468,7 @@ async function iniciar() {
   for (const id of [...CAMPOS_NUM, 'dataBase', 'inccConhecidos']) $(id).addEventListener('input', aposMudanca);
   $('sistema').addEventListener('change', aposMudanca);
   $('instrumento').addEventListener('change', aposMudanca);
+  $('taxaTipo').addEventListener('change', aposMudanca);
   for (const [box, lista, rr] of [['baloes', 'baloes', renderBaloes], ['baloesObra', 'baloesObra', renderBaloesObra]]) {
     $(box).addEventListener('input', onBalao(lista));
     $(box).addEventListener('change', onBalao(lista));

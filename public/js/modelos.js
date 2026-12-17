@@ -9,7 +9,9 @@
  * Os textos são minutas-padrão para revisão do advogado responsável. Campos não preenchidos
  * aparecem destacados e são listados como pendências.
  */
-import { simularTudo, entradasDeParametros, mensalParaAnual } from './core.js';
+import { simularTudo, entradasDeParametros, mensalParaAnual, taxaMensalDe } from './core.js';
+
+const tm = (p) => Math.round(taxaMensalDe(p.taxa, p.taxaTipo) * 1e8) / 1e6; // % a.m.
 import { reaisPorExtenso, numeroPorExtenso } from './extenso.js';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -80,7 +82,7 @@ function cronograma(p, calc) {
       </tbody></table><p class="nota">* índice estimado, a ser substituído pelo índice efetivamente publicado.</p>`;
   }
   if (fin.meses > 0) {
-    h += `<p><strong>${obra.meses ? 'B) ' : ''}Fase de amortização</strong> (${p.sistema === 'price' ? 'Tabela Price' : 'Sistema de Amortização Constante'}; ${n4.format(+p.taxa)}% a.m.${+p.correcaoPos ? `; correção estimada de ${n4.format(+p.correcaoPos)}% a.m.` : ''})</p>
+    h += `<p><strong>${obra.meses ? 'B) ' : ''}Fase de amortização</strong> (${p.sistema === 'price' ? 'Tabela Price' : 'Sistema de Amortização Constante'}; ${n4.format(tm(p))}% a.m.${+p.correcaoPos ? `; correção estimada de ${n4.format(+p.correcaoPos)}% a.m.` : ''})</p>
       <table><thead><tr><th>Parcela</th><th>Competência</th><th class="r">Prestação</th><th class="r">Juros</th><th class="r">Amortização</th><th class="r">Pagamento extra</th><th class="r">Saldo</th></tr></thead><tbody>
       ${fin.rows.map((r) => `<tr><td>${r.t}</td><td>${competencia(p.dataBase, obra.meses + r.t)}</td><td class="r">${Rc(r.parcela)}</td><td class="r">${Rc(r.juros)}</td><td class="r">${Rc(r.amort)}</td><td class="r">${r.balao ? Rc(r.balao) : '—'}</td><td class="r">${Rc(r.saldo)}</td></tr>`).join('')}
       </tbody></table>`;
@@ -100,7 +102,7 @@ function modeloCompraVenda({ sim, credor, calc, L }) {
   const { obra, fin } = calc;
   const temObra = obra.meses > 0;
   const price = p.sistema === 'price';
-  const taxaAnual = mensalParaAnual(+p.taxa / 100) * 100;
+  const taxaAnual = mensalParaAnual(tm(p) / 100) * 100;
   const balObra = baloesTexto(p.baloesObra);
   const balPos = baloesTexto(p.baloes, (b) => (b.modo === 'parcela' ? ', com recálculo das prestações seguintes' : ', com redução do prazo'));
   const venc = k.vencimentoDia || '';
@@ -122,7 +124,7 @@ ${temObra ? `<tr><td>Parcelas mensais durante a obra</td><td>${p.qtdParcelasObra
 <tr><td>Parcelas intermediárias</td><td>${balObra || 'não há'}</td></tr>
 <tr><td>Previsão de entrega das chaves</td><td>${mesAno(p.dataBase, obra.meses)}, com tolerância de 180 dias (Lei 4.591/1964, art. 43-A)</td></tr>` : ''}
 <tr><td>Saldo do preço a amortizar</td><td>${temObra ? `${Rc(obra.saldoChavesBase)} em valores da data-base, estimado em ${Rc(calc.P)} na entrega das chaves` : R(calc.P)}</td></tr>
-<tr><td>Juros remuneratórios</td><td>${n4.format(+p.taxa)}% ao mês, equivalentes a ${n2.format(taxaAnual)}% ao ano (taxa efetiva), com capitalização mensal</td></tr>
+<tr><td>Juros remuneratórios</td><td>${n4.format(tm(p))}% ao mês, equivalentes a ${n2.format(taxaAnual)}% ao ano (taxa efetiva), com capitalização mensal</td></tr>
 <tr><td>Sistema de amortização e prazo</td><td>${price ? 'Tabela Price' : 'SAC'}, ${p.prazo} prestações mensais; primeira prestação estimada em ${Rc(fin.primeira)}</td></tr>
 <tr><td>Pagamentos extraordinários programados</td><td>${balPos || 'não há'}</td></tr>
 <tr><td>Atualização monetária</td><td>${temObra ? 'INCC-M/FGV, mensal, da data-base até a entrega das chaves; após, ' : ''}IPCA/IBGE, mensal</td></tr>
@@ -152,7 +154,7 @@ ${temObra ? `<p>3.1. Da data-base até o mês da efetiva entrega das chaves, o s
 <p>3.${temObra ? 4 : 3}. Na extinção ou suspensão de qualquer dos índices, aplicar-se-á o índice que oficialmente o substituir ou, na sua falta, o que melhor refletir a variação do custo da construção ou da inflação, conforme o caso, eleito de comum acordo.</p>
 
 ${cl('Dos juros e do sistema de amortização')}
-<p>4.1. Sobre o saldo devedor${temObra ? ' apurado na entrega das chaves' : ''}, devidamente atualizado, incidirão juros remuneratórios de ${pctx(+p.taxa)} ao mês, equivalentes à taxa efetiva de ${n2.format(taxaAnual)}% ao ano, com capitalização mensal, nos termos do art. 5º, inciso III e § 2º, da Lei 9.514/1997.</p>
+<p>4.1. Sobre o saldo devedor${temObra ? ' apurado na entrega das chaves' : ''}, devidamente atualizado, incidirão juros remuneratórios de ${pctx(tm(p))} ao mês, equivalentes à taxa efetiva de ${n2.format(taxaAnual)}% ao ano, com capitalização mensal, nos termos do art. 5º, inciso III e § 2º, da Lei 9.514/1997.</p>
 <p>4.2. O saldo será amortizado em ${p.prazo} (${numeroPorExtenso(p.prazo)}) prestações mensais e sucessivas, calculadas pelo ${price ? 'Sistema Francês de Amortização (Tabela Price)' : 'Sistema de Amortização Constante (SAC)'}, vencendo-se a primeira no mês seguinte ao da entrega das chaves${temObra ? ` (previsto para ${mesAno(p.dataBase, obra.meses)})` : ''}, estimada em ${Rc(fin.primeira)}.</p>
 ${temObra ? `<p>4.3. Durante a fase de obra não incidirão juros remuneratórios sobre o saldo do preço, que se sujeitará apenas à atualização monetária prevista na Cláusula 3ª.</p>` : ''}
 
@@ -240,7 +242,7 @@ function modeloConfissao({ sim, credor, calc, L, teto }) {
 <tr><td>Origem da dívida</td><td>saldo do preço de aquisição da ${descricaoImovel(im, L)}</td></tr>
 <tr><td>Valor confessado na data-base (${mesAno(p.dataBase, 0)})</td><td>${R(divida)}</td></tr>
 ${temObra ? `<tr><td>Pagamentos até a entrega das chaves</td><td>${p.qtdParcelasObra} parcelas de ${Rc(+p.parcelaObra)}${balObra ? `; intermediárias de ${balObra}` : ''}, em valores da data-base, atualizados pelo INCC-M, sem juros</td></tr>` : ''}
-<tr><td>Juros remuneratórios</td><td>${n4.format(+p.taxa)}% ao mês, simples, sem capitalização; teto aplicado de ${n4.format(teto)}% ao mês</td></tr>
+<tr><td>Juros remuneratórios</td><td>${n4.format(tm(p))}% ao mês, simples, sem capitalização; teto aplicado de ${n4.format(teto)}% ao mês</td></tr>
 <tr><td>Forma de amortização</td><td>SAC, ${p.prazo} parcelas mensais, primeira estimada em ${Rc(fin.primeira)}</td></tr>
 <tr><td>Pagamentos extraordinários</td><td>${balPos || 'não há'}</td></tr>
 <tr><td>Atualização monetária</td><td>${temObra ? 'INCC-M/FGV até a entrega das chaves; após, ' : ''}IPCA/IBGE${+p.correcaoPos || temObra ? ', mensal' : ''}</td></tr>
@@ -260,7 +262,7 @@ ${balPos ? `<p>2.2. O(A) DEVEDOR(A) pagará, ainda, pagamentos extraordinários 
 <p>2.${balPos ? 3 : 2}. É assegurada a liquidação antecipada, total ou parcial, com redução proporcional dos juros (Código de Defesa do Consumidor, art. 52, § 2º).</p>
 
 ${cl('Dos juros remuneratórios')}
-<p>3.1. Sobre o saldo devedor${temObra ? ' apurado na entrega das chaves' : ''} incidirão juros remuneratórios de ${pctx(+p.taxa)} ao mês, calculados de forma simples sobre o saldo devedor do período e pagos integralmente em cada parcela, sem incorporação ao principal e sem capitalização, observados os arts. 1º e 4º do Decreto 22.626/1933, aplicável à presente relação por não se enquadrar nas exceções do art. 3º da Lei 14.905/2024.</p>
+<p>3.1. Sobre o saldo devedor${temObra ? ' apurado na entrega das chaves' : ''} incidirão juros remuneratórios de ${pctx(tm(p))} ao mês, calculados de forma simples sobre o saldo devedor do período e pagos integralmente em cada parcela, sem incorporação ao principal e sem capitalização, observados os arts. 1º e 4º do Decreto 22.626/1933, aplicável à presente relação por não se enquadrar nas exceções do art. 3º da Lei 14.905/2024.</p>
 
 ${cl('Da atualização monetária')}
 <p>4.1. ${temObra ? 'Da data-base até a entrega das chaves, o saldo e as parcelas serão atualizados mensalmente pela variação do INCC-M/FGV; a partir de então, pela variação do IPCA/IBGE' : 'O saldo devedor será atualizado pela variação do IPCA/IBGE'}, ${(+p.mesesObra || 0) + (+p.prazo || 0) >= 36 ? 'com periodicidade mensal, admitida pelo art. 46 da Lei 10.931/2004' : 'com periodicidade anual, nos termos do art. 2º, § 1º, da Lei 10.192/2001'}. A atualização monetária não constitui acréscimo remuneratório (Código Civil, art. 389, parágrafo único).</p>

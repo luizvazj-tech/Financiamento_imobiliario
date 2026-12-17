@@ -145,7 +145,14 @@ export function simularObra(p) {
  * parcela Price e a amortização SAC são atualizadas pelo mesmo fator (prestação
  * corrigida). Com c = 0 o resultado é idêntico ao simulador v1.
  */
-export function simularFinanciamento(P, i, n, sistema, baloes, correcao = 0) {
+export function simularFinanciamento(P, i, n, sistema, baloes, correcao = 0, enc = {}) {
+  const adm = Math.max(0, +enc.adm || 0);
+  const mip = Math.max(0, +enc.mip || 0);
+  const dfi = Math.max(0, +enc.dfi || 0);
+  let valorImovel = Math.max(0, +enc.valorImovel || 0);
+  let totSeguros = 0;
+  let totAdm = 0;
+  let primeiraTotal = null;
   const ev = expandirBaloes(baloes);
   const c = +correcao || 0;
   const rows = [];
@@ -162,6 +169,9 @@ export function simularFinanciamento(P, i, n, sistema, baloes, correcao = 0) {
   for (let t = 1; t <= MAX_MESES && bal > EPS; t++) {
     const corr = bal * c;
     bal += corr;
+    valorImovel *= 1 + c;
+    // Seguros sobre o saldo antes da amortização (MIP) e sobre o valor do imóvel (DFI).
+    const seguro = bal * mip + valorImovel * dfi;
     pmt *= 1 + c;
     amortSac *= 1 + c;
     const j = bal * i;
@@ -174,7 +184,7 @@ export function simularFinanciamento(P, i, n, sistema, baloes, correcao = 0) {
       amort = Math.min(amortSac, bal);
       pay = amort + j;
     }
-    if (primeira === null) primeira = pay;
+    if (primeira === null) { primeira = pay; primeiraTotal = pay + seguro + adm; }
     bal -= amort;
     rem = Math.max(rem - 1, 0);
     let balao = 0;
@@ -194,7 +204,9 @@ export function simularFinanciamento(P, i, n, sistema, baloes, correcao = 0) {
     pago += pay;
     totBaloes += balao;
     totCorrecao += corr;
-    rows.push({ t, correcao: corr, parcela: pay, juros: j, amort, balao, saldo: bal });
+    totSeguros += seguro;
+    totAdm += adm;
+    rows.push({ t, correcao: corr, parcela: pay, juros: j, amort, balao, saldo: bal, seguro, adm, total: pay + seguro + adm });
   }
 
   const naoQuita = bal > EPS;
@@ -204,12 +216,41 @@ export function simularFinanciamento(P, i, n, sistema, baloes, correcao = 0) {
     pago,
     totBaloes,
     totCorrecao,
+    totSeguros,
+    totAdm,
+    primeiraTotal: primeiraTotal ?? 0,
+    ultimaTotal: rows.length ? rows[rows.length - 1].total : 0,
+    cet: cetMensal(P, rows),
     naoQuita,
     primeira: primeira ?? 0,
     fim: rows.length ? rows[Math.max(0, rows.length - 2)].parcela : 0,
     meses: rows.length,
     saldoFinal: bal,
   };
+}
+
+/**
+ * Custo efetivo mensal: taxa interna de retorno do fluxo (valor liberado contra prestações totais
+ * e pagamentos extraordinários), pelo método da bissecção.
+ */
+export function cetMensal(P, rows) {
+  if (!(P > 0) || !rows.length) return 0;
+  const vp = (r) => rows.reduce((acc, x) => acc + (x.total + x.balao) / Math.pow(1 + r, x.t), 0) - P;
+  let lo = 0, hi = 0.2;
+  if (vp(lo) < 0) return 0;
+  for (let k = 0; k < 200; k++) {
+    const mid = (lo + hi) / 2;
+    if (vp(mid) > 0) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Converte a taxa informada (em %) na taxa mensal decimal, conforme o tipo. */
+export function taxaMensalDe(taxa, tipo) {
+  const t = (+taxa || 0) / 100;
+  if (tipo === 'anualNominal') return t / 12;
+  if (tipo === 'anualEfetiva') return anualParaMensal(t);
+  return t;
 }
 
 /**
@@ -229,9 +270,10 @@ export function simularTudo(e) {
     baloes: e.baloesObra,
   });
   const P = obra.saldoChaves;
-  const fin = simularFinanciamento(P, e.taxa, e.prazo, e.sistema, e.baloes, e.correcaoPos);
-  const base = simularFinanciamento(P, e.taxa, e.prazo, e.sistema, [], e.correcaoPos);
-  const custoTotal = sinal + obra.pagoCorrigido + fin.pago + fin.totBaloes;
+  const enc = { adm: e.taxaAdm, mip: e.mip, dfi: e.dfi, valorImovel: (e.valorAvaliacao || valor) * obra.fator };
+  const fin = simularFinanciamento(P, e.taxa, e.prazo, e.sistema, e.baloes, e.correcaoPos, enc);
+  const base = simularFinanciamento(P, e.taxa, e.prazo, e.sistema, [], e.correcaoPos, enc);
+  const custoTotal = sinal + obra.pagoCorrigido + fin.pago + fin.totBaloes + fin.totSeguros + fin.totAdm;
   return { valor, sinal, obra, P, fin, base, custoTotal };
 }
 
@@ -241,7 +283,8 @@ export function entradasDeParametros(p) {
     valor: +p.valor || 0, sinal: +p.sinal || 0,
     mesesObra: +p.mesesObra || 0, inccProjetado: (+p.inccProjetado || 0) / 100, inccConhecidos: lerIndices(p.inccConhecidos),
     parcelaObra: +p.parcelaObra || 0, qtdParcelasObra: +p.qtdParcelasObra || 0, baloesObra: p.baloesObra || [],
-    taxa: (+p.taxa || 0) / 100, prazo: Math.min(Math.max(Math.floor(+p.prazo) || 1, 1), 600), sistema: p.sistema,
+    taxa: taxaMensalDe(p.taxa, p.taxaTipo), prazo: Math.min(Math.max(Math.floor(+p.prazo) || 1, 1), 600), sistema: p.sistema,
     correcaoPos: (+p.correcaoPos || 0) / 100, baloes: p.baloes || [],
+    taxaAdm: +p.taxaAdm || 0, mip: (+p.mip || 0) / 100, dfi: (+p.dfi || 0) / 100, valorAvaliacao: +p.valorAvaliacao || 0,
   };
 }

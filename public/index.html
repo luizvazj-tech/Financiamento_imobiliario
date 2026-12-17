@@ -76,7 +76,14 @@
             </select>
             <span class="hint" id="instrumento-base"></span>
           </div>
-          <div class="field"><label for="taxa">Juros (% a.m.)</label><input id="taxa" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint" id="taxa-ano"></span></div>
+          <div class="field"><label for="taxaTipo">Juros informados como</label>
+            <select id="taxaTipo">
+              <option value="mensal">% ao mês</option>
+              <option value="anualNominal">% ao ano, nominal (bancos)</option>
+              <option value="anualEfetiva">% ao ano, efetiva</option>
+            </select>
+          </div>
+          <div class="field"><label for="taxa" id="taxa-rotulo">Juros (% a.m.)</label><input id="taxa" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint" id="taxa-ano"></span></div>
           <div class="field"><label for="prazo">Parcelas (meses)</label><input id="prazo" type="number" inputmode="numeric" min="1" max="600" step="1"><span class="hint" id="prazo-anos"></span></div>
           <div class="field"><label for="sistema">Sistema de amortização</label>
             <select id="sistema">
@@ -84,7 +91,15 @@
               <option value="sac">SAC (parcela decrescente)</option>
             </select>
           </div>
-          <div class="field"><label for="correcaoPos">Correção monetária (% a.m.)</label><input id="correcaoPos" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint" id="corr-ano">Ex.: IPCA projetado; 0 = sem correção</span></div>
+          <div class="field"><label for="correcaoPos">Correção monetária (% a.m.)</label><input id="correcaoPos" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint" id="corr-ano">Ex.: TR ou IPCA projetado; 0 = sem correção</span></div>
+        </div>
+        <h3 style="font-size:.9rem;margin:16px 0 4px">Encargos mensais (opcional)</h3>
+        <p class="lead" style="margin-bottom:8px">Como nos simuladores bancários: somam-se à prestação e entram no custo efetivo total (CET).</p>
+        <div class="fields">
+          <div class="field"><label for="taxaAdm">Taxa de administração (R$/mês)</label><input id="taxaAdm" type="text" inputmode="numeric" class="moeda" autocomplete="off" placeholder="R$ 0,00"></div>
+          <div class="field"><label for="valorAvaliacao">Valor de avaliação (R$)</label><input id="valorAvaliacao" type="text" inputmode="numeric" class="moeda" autocomplete="off" placeholder="igual ao preço"><span class="hint">Base do seguro DFI</span></div>
+          <div class="field"><label for="mip">Seguro MIP (% a.m. do saldo)</label><input id="mip" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint">Morte e invalidez permanente</span></div>
+          <div class="field"><label for="dfi">Seguro DFI (% a.m. do imóvel)</label><input id="dfi" type="text" inputmode="decimal" class="pct" autocomplete="off" placeholder="0,00"><span class="hint">Danos físicos ao imóvel</span></div>
         </div>
       </section>
 

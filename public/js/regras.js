@@ -19,6 +19,8 @@
  *     c) correção monetária permitida, pois não constitui juros (CC, art. 389, parágrafo único).
  */
 
+import { taxaMensalDe } from './core.js';
+
 export const TETO_CONFISSAO_PADRAO = 1.0; // % a.m.
 
 export const INSTRUMENTOS = {
@@ -55,8 +57,12 @@ export function aplicarRegras(p, teto = TETO_CONFISSAO_PADRAO) {
     avisos.push(`${inst.nome}: sistema ajustado para SAC, pois a Tabela Price embute capitalização de juros, vedada nesse instrumento (Decreto 22.626/1933, art. 4º; Súmula 121/STF).`);
     out.sistema = inst.sistemas[0];
   }
-  if (!inst.capitalizacao && +out.taxa > teto + 1e-9) {
-    bloqueios.push(`Juros de ${fmt(out.taxa)}% a.m. acima do teto de ${fmt(teto)}% a.m. configurado para confissão de dívida (Decreto 22.626/1933, art. 1º). Reduza a taxa ou altere o instrumento.`);
+  const taxaM = taxaMensalDe(out.taxa, out.taxaTipo) * 100;
+  if (!inst.capitalizacao && out.taxaTipo === 'anualEfetiva') {
+    avisos.push('Na confissão de dívida, informe os juros como taxa mensal ou anual nominal: a taxa anual efetiva pressupõe capitalização mensal.');
+  }
+  if (!inst.capitalizacao && taxaM > teto + 1e-9) {
+    bloqueios.push(`Juros de ${fmt(taxaM)}% a.m. acima do teto de ${fmt(teto)}% a.m. configurado para confissão de dívida (Decreto 22.626/1933, art. 1º). Reduza a taxa ou altere o instrumento.`);
   }
   // Reajuste com periodicidade mensal só é admitido em contratos com prazo mínimo de 36 meses
   // (Lei 10.931/2004, art. 46); abaixo disso vale a periodicidade anual (Lei 10.192/2001, art. 2º, § 1º).

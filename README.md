@@ -44,7 +44,7 @@ O `render.yaml` cria o web service Node e o banco Postgres. Em produção são o
 
 ## Identidade visual
 
-As cores ficam em `public/css/brand.css`. A paleta atual é provisória, inspirada na Econet Editora (azul institucional e laranja de destaque); para aplicar os códigos oficiais, basta alterar as variáveis `--brand-*` e `--accent-*`.
+As cores ficam em `public/css/brand.css`: tonalidades de azul com dourado de destaque, em versões clara e escura, alternadas pelos botões Claro/Escuro no alto da tela. Para ajustar a paleta, basta alterar as variáveis `--brand-*` e `--accent-*`.
 
 ## Ressalvas técnicas
 

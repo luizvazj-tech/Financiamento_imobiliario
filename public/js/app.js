@@ -13,7 +13,6 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const CHAVE_SALVAS = 'simfin.salvas.v2';
 const CHAVE_ATUAL = 'simfin.atual.v2';
-const CHAVE_TEMA = 'simfin.tema';
 
 // Exemplo: INCC-M (FGV) de abril a novembro de 2026 e cenário-base de 0,5471% a.m.
 // (variação dos últimos 12 meses), conforme a memória de cálculo das conversas iniciais.
@@ -444,10 +443,6 @@ function onRemover(lista, rerender) {
   };
 }
 
-function aplicarTema(t) {
-  if (t) document.documentElement.setAttribute('data-theme', t);
-  else document.documentElement.removeAttribute('data-theme');
-}
 
 async function iniciar() {
   const doLink = location.hash.startsWith('#s=') ? decodificar(location.hash.slice(3)) : null;
@@ -457,10 +452,6 @@ async function iniciar() {
   else if (valido(local)) S = normalizar(local);
   if (doLink) history.replaceState(null, '', location.pathname + location.search);
 
-  let tema = null;
-  try { tema = localStorage.getItem(CHAVE_TEMA); } catch { /* ignora */ }
-  if (!tema && matchMedia('(prefers-color-scheme: dark)').matches) tema = 'dark';
-  aplicarTema(tema === 'dark' ? 'dark' : null);
 
   preencher();
   calcular();
@@ -513,11 +504,6 @@ async function iniciar() {
   $('bt-exemplo').addEventListener('click', () => {
     if (!confirm('Substituir os dados atuais pelo exemplo?')) return;
     S = clone(EXEMPLO); preencher(); aposMudanca();
-  });
-  $('bt-tema').addEventListener('click', () => {
-    const escuro = document.documentElement.getAttribute('data-theme') !== 'dark';
-    aplicarTema(escuro ? 'dark' : null);
-    try { localStorage.setItem(CHAVE_TEMA, escuro ? 'dark' : 'light'); } catch { /* ignora */ }
   });
 }
 

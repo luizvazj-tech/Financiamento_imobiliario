@@ -1,18 +1,19 @@
 /*
  * Identidade visual (tokens de marca).
  *
- * Paleta provisória inspirada na Econet Editora (azul institucional e laranja de destaque).
- * Para ajustar às cores oficiais, altere apenas as variáveis deste arquivo:
- * --brand-900/700/500/100 (azul) e --accent-600/500/100 (laranja).
+ * Paleta: tonalidades de azul (institucional) com dourado de destaque.
+ * Para ajustar, altere apenas as variáveis deste arquivo:
+ * --brand-900/700/500/300/100 (azuis) e --accent-600/500/100 (dourados).
  */
 :root {
   --brand-900: #0a2a4f;
   --brand-700: #0f4c8a;
   --brand-500: #1f6fbf;
+  --brand-300: #7fb0e3;
   --brand-100: #e6eff9;
-  --accent-600: #d9690b;
-  --accent-500: #f28c1e;
-  --accent-100: #fdeedd;
+  --accent-600: #a07c1c;
+  --accent-500: #c9a227;
+  --accent-100: #f8f0d6;
 
   --bg: #f3f6fa;
   --surface: #ffffff;
@@ -26,11 +27,11 @@
   --header-ink: #ffffff;
   --accent: var(--accent-500);
   --accent-strong: var(--accent-600);
-  --accent-ink: #1b1005;
+  --accent-ink: #0a2a4f;
   --balao: var(--accent-600);
   --balao-tint: var(--accent-100);
-  --obra: #5b7aa6;
-  --obra-tint: #eaf0f8;
+  --obra: var(--brand-500);
+  --obra-tint: #eaf2fb;
   --tint: var(--brand-100);
   --good: #157a3b;
   --bad: #b42318;
@@ -49,11 +50,12 @@
   --primary: #4f9be6;
   --primary-ink: #04121f;
   --header-bg: #071a30;
-  --accent: #f6a24a;
-  --accent-strong: #f6a24a;
-  --balao: #f6a24a;
-  --balao-tint: #3a2610;
-  --obra: #8fb0dc;
+  --accent: #d9b44a;
+  --accent-strong: #e3c262;
+  --accent-ink: #071a30;
+  --balao: #d9b44a;
+  --balao-tint: #33290d;
+  --obra: #7fb0e3;
   --obra-tint: #172a40;
   --tint: #13304d;
   --good: #4cc57a;

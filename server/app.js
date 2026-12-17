@@ -146,7 +146,28 @@ export function criarApp({ store, segredo, producao = false }) {
     if (req.usuario) auditar(req, 'logout');
     res.json({ ok: true });
   });
-  app.get('/api/me', (req, res) => res.json({ usuario: req.usuario ? publicoUsuario(req.usuario) : null }));
+  app.get('/api/me', assinc(async (req, res) => res.json({
+    usuario: req.usuario ? publicoUsuario(req.usuario) : null,
+    precisaConfigurar: !req.usuario && (await store.contarUsuarios()) === 0,
+  })));
+  // Primeiro acesso: enquanto não houver nenhum usuário, permite criar o administrador inicial.
+  let configurando = false;
+  app.post('/api/configurar', assinc(async (req, res) => {
+    if (configurando || (await store.contarUsuarios()) > 0) return res.status(403).json({ erro: 'O sistema já foi configurado.' });
+    const nome = texto(req.body?.nome, 120);
+    const email = texto(req.body?.email, 200).toLowerCase();
+    const senha = String(req.body?.senha || '');
+    if (!nome || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ erro: 'Informe nome e e-mail válidos.' });
+    if (senha.length < 10) return res.status(400).json({ erro: 'A senha deve ter ao menos 10 caracteres.' });
+    configurando = true;
+    try {
+      if ((await store.contarUsuarios()) > 0) return res.status(403).json({ erro: 'O sistema já foi configurado.' });
+      const u = await store.criarUsuario({ nome, email, senhaHash: hashSenha(senha), papel: 'admin' });
+      res.cookie(COOKIE, criarToken({ uid: u.id }, segredo), { httpOnly: true, sameSite: 'lax', secure: producao, maxAge: 8 * 3600e3, path: '/' });
+      await store.auditar({ usuarioId: u.id, acao: 'configuracao_inicial', alvo: email, ip: req.ip });
+      res.status(201).json({ usuario: publicoUsuario(u) });
+    } finally { configurando = false; }
+  }));
   app.post('/api/me/senha', exigeLogin, assinc(async (req, res) => {
     const { atual, nova } = req.body || {};
     if (!conferirSenha(atual || '', req.usuario.senhaHash)) return res.status(400).json({ erro: 'Senha atual incorreta.' });

@@ -12,6 +12,10 @@ export async function api(metodo, rota, corpo) {
   return dados;
 }
 
+export async function estadoSessao() {
+  try { return await api('GET', '/api/me'); } catch { return { usuario: null }; }
+}
+
 export async function usuarioAtual() {
   try { return (await api('GET', '/api/me')).usuario; } catch { return null; }
 }

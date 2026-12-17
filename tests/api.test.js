@@ -56,6 +56,23 @@ test('interpretarBusca distingue número, CPF e nome', () => {
   assert.deepEqual(interpretarBusca('  José  da Silva '), { nome: 'jose da silva' });
 });
 
+test('configuração inicial só vale com o banco sem usuários', async () => {
+  cookie = '';
+  assert.equal((await api('GET', '/api/me')).corpo.precisaConfigurar, false);
+  assert.equal((await api('POST', '/api/configurar', { nome: 'X', email: 'x@y.com', senha: '1234567890' })).status, 403);
+  const vazio = criarStoreMemoria();
+  const app2 = criarApp({ store: vazio, segredo: 's' });
+  const s2 = await new Promise((ok) => { const s = app2.listen(0, () => ok(s)); });
+  const b2 = `http://127.0.0.1:${s2.address().port}`;
+  const me = await (await fetch(b2 + '/api/me')).json();
+  assert.equal(me.precisaConfigurar, true);
+  const cfg = await fetch(b2 + '/api/configurar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: 'Adm', email: 'adm@x.com', senha: '1234567890' }) });
+  assert.equal(cfg.status, 201);
+  const de2 = await fetch(b2 + '/api/configurar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: 'Outro', email: 'o@x.com', senha: '1234567890' }) });
+  assert.equal(de2.status, 403);
+  s2.close();
+});
+
 test('rotas protegidas exigem login', async () => {
   cookie = '';
   assert.equal((await api('GET', '/api/simulacoes')).status, 401);

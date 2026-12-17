@@ -40,6 +40,20 @@ table.lista td.r, table.lista th.r { text-align: right; }
   </div>
 </header>
 
+<main class="wrap narrow" id="tela-config" hidden>
+  <section class="card">
+    <h2>Configuração inicial</h2>
+    <p class="lead">Nenhum usuário foi criado ainda. Cadastre o administrador do sistema; esta tela deixa de existir assim que ele for criado.</p>
+    <form id="form-config" class="fields" style="grid-template-columns:1fr">
+      <div class="field"><label for="s-nome">Nome</label><input id="s-nome" required maxlength="120"></div>
+      <div class="field"><label for="s-email">E-mail</label><input id="s-email" type="email" required autocomplete="username"></div>
+      <div class="field"><label for="s-senha">Senha (mínimo de 10 caracteres)</label><input id="s-senha" type="password" minlength="10" required autocomplete="new-password"></div>
+      <div class="alert" id="s-erro" hidden></div>
+      <button class="btn" type="submit">Criar administrador</button>
+    </form>
+  </section>
+</main>
+
 <main class="wrap narrow" id="tela-login" hidden>
   <section class="card">
     <h2>Entrar</h2>

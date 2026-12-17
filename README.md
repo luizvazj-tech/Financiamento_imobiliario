@@ -40,7 +40,7 @@ Sem `DATABASE_URL`, o servidor usa armazenamento em memória e cria o usuário `
 
 ## Implantação no Render
 
-O `render.yaml` cria o web service Node e o banco Postgres. Em produção são obrigatórias `DATABASE_URL` e `SESSION_SECRET` (geradas pelo blueprint); `ADMIN_EMAIL` e `ADMIN_SENHA` criam o primeiro administrador quando o banco está vazio. Depois do primeiro acesso, troque a senha pelo próprio sistema.
+O `render.yaml` cria o web service Node e o banco Postgres. Em produção são obrigatórias `DATABASE_URL` e `SESSION_SECRET` (geradas pelo blueprint); com o banco vazio, a página `cadastro.html` exibe a configuração inicial para criar o administrador (alternativamente, `ADMIN_EMAIL` e `ADMIN_SENHA`), e essa tela deixa de existir assim que ele é criado.
 
 ## Identidade visual
 

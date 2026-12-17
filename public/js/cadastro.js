@@ -1,4 +1,4 @@
-import { api, usuarioAtual, servidorDisponivel, esc, formatarCpf, numeroSim } from './api.js';
+import { api, estadoSessao, servidorDisponivel, esc, formatarCpf, numeroSim } from './api.js';
 
 const $ = (id) => document.getElementById(id);
 const R = (v) => (Number.isFinite(+v) ? (+v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—');
@@ -14,7 +14,9 @@ function toast(msg) {
 }
 
 async function iniciar() {
-  usuario = await usuarioAtual();
+  const sessao = await estadoSessao();
+  usuario = sessao.usuario;
+  if (sessao.precisaConfigurar) { $('tela-config').hidden = false; return; }
   if (!usuario) {
     $('tela-login').hidden = false;
     if (!(await servidorDisponivel())) { $('sem-servidor').hidden = false; $('form-login').hidden = true; }
@@ -69,6 +71,13 @@ async function carregarAba(aba) {
   }
 }
 
+$('form-config').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('POST', '/api/configurar', { nome: $('s-nome').value, email: $('s-email').value, senha: $('s-senha').value });
+    location.reload();
+  } catch (err) { $('s-erro').hidden = false; $('s-erro').textContent = err.message; }
+});
 $('form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {

@@ -248,9 +248,11 @@ function calcular() {
     <tr><td>Meses até as chaves</td><td>${S.mesesObra}${temObra ? ' (' + rotuloMes(S.dataBase, S.mesesObra) + ')' : ''}</td></tr>
     <tr><td>INCC: publicados / projetado</td><td>${Math.min(nConhecidos, S.mesesObra)} meses / ${pct4.format(S.inccProjetado)}% a.m.</td></tr>
     <tr><td>Parcelas de obra</td><td>${S.qtdParcelasObra} × ${R(S.parcelaObra)} (data-base)</td></tr>
+    <tr><td>Balões de obra</td><td>${S.baloesObra.filter((b) => +b.valor > 0).map((b) => `${R(+b.valor)} no mês ${b.mes}${+b.rep ? ' (a cada ' + b.rep + ' meses)' : ''}`).join('; ') || 'não há'}</td></tr>
     <tr><td>Juros pós-chaves</td><td>${pct.format(S.taxa)}% a.m. (${pct.format(mensalParaAnual(S.taxa / 100) * 100)}% a.a.)</td></tr>
     <tr><td>Correção monetária pós-chaves</td><td>${pct.format(S.correcaoPos)}% a.m.</td></tr>
     <tr><td>Prazo e sistema</td><td>${S.prazo} meses, ${S.sistema === 'price' ? 'Tabela Price' : 'SAC'}</td></tr>
+    <tr><td>Balões pós-chaves</td><td>${S.baloes.filter((b) => +b.valor > 0).map((b) => `${R(+b.valor)} na parcela ${b.mes}${+b.rep ? ' (a cada ' + b.rep + ' meses)' : ''}, reduz ${b.modo === 'parcela' ? 'a parcela' : 'o prazo'}`).join('; ') || 'não há'}</td></tr>
   </tbody></table></div></section>`;
 
   if (P <= 0.005) {
@@ -335,6 +337,7 @@ function calcular() {
     </details></section>`;
   }
 
+  html += `<p class="emissao">Simulação${reg ? ' nº ' + numeroSim(reg.numero) : ''} emitida em ${new Date().toLocaleString('pt-BR')}${usuario ? ' por ' + esc(usuario.nome) : ''}. Valores estimados com base nos índices informados.</p>`;
   html += `<p class="notes">Metodologia: na obra, o saldo do preço (preço menos sinal) é mantido em valores da data-base e atualizado pelo fator acumulado do INCC; cada parcela ou balão de obra é pago pelo valor da data-base multiplicado pelo fator do mês do pagamento, sem defasagem de índice. Após as chaves, o saldo corrigido é financiado com juros compostos e taxa mensal constante; havendo correção monetária, o saldo é atualizado antes dos juros e a prestação é corrigida pelo mesmo índice. O balão abate o saldo depois dos juros do mês. ${nConhecidos ? 'Os índices publicados informados devem ser conferidos com a série oficial da FGV IBRE.' : ''} Simulação para estudo: o contrato assinado prevalece, inclusive quanto ao índice, à defasagem e ao termo final da correção.</p>`;
 
   out.innerHTML = html;
@@ -463,9 +466,11 @@ async function iniciar() {
     catch { prompt('Copie o link da simulação:', url); }
   });
   $('bt-imprimir').addEventListener('click', () => {
+    calcular();
     document.querySelectorAll('#resultado details').forEach((d) => { d.open = true; });
     window.print();
   });
+  window.addEventListener('beforeprint', () => document.querySelectorAll('#resultado details').forEach((d) => { d.open = true; }));
   $('bt-exemplo').addEventListener('click', () => {
     if (!confirm('Substituir os dados atuais pelo exemplo?')) return;
     S = clone(EXEMPLO); preencher(); aposMudanca();

@@ -299,7 +299,9 @@ export function criarApp({ store, segredo, producao = false }) {
   app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada.' }));
 
   /* ---------- arquivos estáticos ---------- */
-  app.use(express.static(DIR_PUBLICO, { extensions: ['html'], maxAge: producao ? '1h' : 0 }));
+  // Sem cache de longa duração: o navegador revalida (ETag) a cada acesso, para que cada nova
+  // versão publicada apareça de imediato, sem precisar limpar o cache.
+  app.use(express.static(DIR_PUBLICO, { extensions: ['html'], etag: true, lastModified: true, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {

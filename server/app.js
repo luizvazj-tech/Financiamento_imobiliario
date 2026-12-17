@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { hashSenha, conferirSenha, criarToken, lerToken, lerCookies } from './auth.js';
 import { digitos, cpfValido, normalizarBusca, texto } from './util.js';
 import { simularTudo, entradasDeParametros } from '../public/js/core.js';
+import { VERSAO } from '../public/js/versao.js';
 import { aplicarRegras, TETO_CONFISSAO_PADRAO, INSTRUMENTOS } from '../public/js/regras.js';
 
 const DIR_PUBLICO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -116,7 +117,7 @@ export function criarApp({ store, segredo, producao = false }) {
   const publicoUsuario = (u) => ({ id: u.id, nome: u.nome, email: u.email, papel: u.papel, ativo: u.ativo });
 
   /* ---------- público ---------- */
-  app.get('/api/saude', (req, res) => res.json({ ok: true, armazenamento: store.tipo }));
+  app.get('/api/saude', (req, res) => res.json({ ok: true, armazenamento: store.tipo, versao: VERSAO, commit: process.env.RENDER_GIT_COMMIT || '' }));
   app.get('/api/regras', assinc(async (req, res) => res.json({ tetoConfissao: await lerTeto(), instrumentos: INSTRUMENTOS })));
 
   /* ---------- autenticação ---------- */

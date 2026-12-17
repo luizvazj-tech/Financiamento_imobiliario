@@ -1,6 +1,7 @@
 import { simularTudo, lerIndices, mensalParaAnual } from './core.js';
 import { aplicarRegras, INSTRUMENTOS, TETO_CONFISSAO_PADRAO } from './regras.js';
 import { api, usuarioAtual, formatarCpf, numeroSim } from './api.js';
+import { VERSAO, ICONES, mostrarVersao } from './versao.js';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -375,7 +376,7 @@ function calcular() {
     </details></section>`;
   }
 
-  html += `<p class="emissao">Simulação${reg ? ' nº ' + numeroSim(reg.numero) : ''} emitida em ${new Date().toLocaleString('pt-BR')}${usuario ? ' por ' + esc(usuario.nome) : ''}. Valores estimados com base nos índices informados.</p>`;
+  html += `<p class="emissao">Sistema simulador, versão ${VERSAO}. Simulação${reg ? ' nº ' + numeroSim(reg.numero) : ''} emitida em ${new Date().toLocaleString('pt-BR')}${usuario ? ' por ' + esc(usuario.nome) : ''}. Valores estimados com base nos índices informados.</p>`;
   html += `<p class="notes">Metodologia: na obra, o saldo do preço (preço menos sinal) é mantido em valores da data-base e atualizado pelo fator acumulado do INCC; cada parcela ou balão de obra é pago pelo valor da data-base multiplicado pelo fator do mês do pagamento, sem defasagem de índice. Após as chaves, o saldo corrigido é financiado com juros compostos e taxa mensal constante; havendo correção monetária, o saldo é atualizado antes dos juros e a prestação é corrigida pelo mesmo índice. O balão abate o saldo depois dos juros do mês. ${nConhecidos ? 'Os índices publicados informados devem ser conferidos com a série oficial da FGV IBRE.' : ''} Simulação para estudo: o contrato assinado prevalece, inclusive quanto ao índice, à defasagem e ao termo final da correção.</p>`;
 
   out.innerHTML = html;
@@ -530,8 +531,38 @@ function mostrarRegistro() {
   if (!reg) { box.hidden = true; return; }
   box.hidden = false;
   box.innerHTML = `<div><span class="n">Simulação nº ${numeroSim(reg.numero)}</span> · ${esc(reg.nome)}${reg.cpf ? ' · CPF ' + formatarCpf(reg.cpf) : ''}${reg.titulo ? ' · ' + esc(reg.titulo) : ''}</div>
-    <div class="btns"><a class="btn small" href="contrato.html?n=${reg.numero}">Gerar contrato</a><button type="button" class="btn ghost small" id="bt-desvincular">Nova simulação a partir desta</button></div>`;
+    <div class="btns">
+      <button type="button" class="btn small" id="bt-atualizar" title="Gravar os parâmetros atuais nesta simulação">${ICONES.salvar}Atualizar</button>
+      <button type="button" class="btn ghost small" id="bt-dados" title="Editar dados do participante, do imóvel e do contrato">${ICONES.pessoa}Dados</button>
+      <a class="btn ghost small" href="contrato.html?n=${reg.numero}" title="Gerar contrato">${ICONES.contrato}Contrato</a>
+      <button type="button" class="btn ghost small" id="bt-desvincular" title="Salvar como nova simulação, com outro número">${ICONES.copiar}Nova a partir desta</button>
+      ${usuario?.papel === 'admin' ? `<button type="button" class="btn small danger" id="bt-excluir" title="Excluir esta simulação">${ICONES.excluir}Excluir</button>` : ''}
+    </div>`;
+  $('bt-atualizar').addEventListener('click', atualizarRegistro);
+  $('bt-dados').addEventListener('click', abrirCadastro);
+  $('bt-excluir')?.addEventListener('click', excluirRegistro);
   $('bt-desvincular').addEventListener('click', () => { reg = null; history.replaceState(null, '', location.pathname); mostrarRegistro(); toast('Ao salvar no cadastro, será criado um novo número.'); });
+}
+
+async function atualizarRegistro() {
+  if (!reg) return;
+  lerEntradas();
+  try {
+    reg = await api('PUT', '/api/simulacoes/' + reg.numero, { titulo: reg.titulo, participante: reg.participante, imovel: reg.imovel, contrato: reg.contrato, parametros: clone(S) });
+    mostrarRegistro();
+    toast(`Simulação nº ${numeroSim(reg.numero)} atualizada.`);
+  } catch (e) { toast(e.message); }
+}
+
+async function excluirRegistro() {
+  if (!reg || !confirm(`Excluir definitivamente a simulação nº ${numeroSim(reg.numero)}, de ${reg.nome}? Esta ação não pode ser desfeita.`)) return;
+  try {
+    await api('DELETE', '/api/simulacoes/' + reg.numero);
+    toast(`Simulação nº ${numeroSim(reg.numero)} excluída.`);
+    reg = null;
+    history.replaceState(null, '', location.pathname);
+    mostrarRegistro();
+  } catch (e) { toast(e.message); }
 }
 
 async function conectarServidor() {
@@ -587,6 +618,7 @@ async function salvarCadastro(e) {
 }
 
 $('bt-cadastrar').addEventListener('click', abrirCadastro);
+mostrarVersao();
 $('cad-fechar').addEventListener('click', () => $('dlg-cadastro').close());
 $('form-cadastro').addEventListener('submit', salvarCadastro);
 

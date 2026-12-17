@@ -1,4 +1,5 @@
 import { api, estadoSessao, servidorDisponivel, esc, formatarCpf, numeroSim } from './api.js';
+import { ICONES, mostrarVersao } from './versao.js';
 
 const $ = (id) => document.getElementById(id);
 const R = (v) => (Number.isFinite(+v) ? (+v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—');
@@ -45,10 +46,10 @@ async function buscar(q) {
       <td class="r">${R(s.resumo?.saldoChaves)}</td>
       <td class="r">${R(s.resumo?.primeiraParcela)}</td>
       <td>${data(s.atualizadoEm)}</td>
-      <td class="r"><div class="btns" style="justify-content:flex-end">
-        <a class="btn small ghost" href="index.html?n=${s.numero}">Abrir</a>
-        <a class="btn small" href="contrato.html?n=${s.numero}">Contrato</a>
-        ${usuario.papel === 'admin' ? `<button type="button" class="btn small danger" data-excluir="${s.numero}">Excluir</button>` : ''}
+      <td class="r"><div class="acoes-linha">
+        <a class="btn small ghost icone" href="index.html?n=${s.numero}" title="Abrir e atualizar a simulação nº ${numeroSim(s.numero)}" aria-label="Abrir e atualizar a simulação nº ${numeroSim(s.numero)}">${ICONES.editar}</a>
+        <a class="btn small ghost icone" href="contrato.html?n=${s.numero}" title="Gerar contrato" aria-label="Gerar contrato da simulação nº ${numeroSim(s.numero)}">${ICONES.contrato}</a>
+        ${usuario.papel === 'admin' ? `<button type="button" class="btn small danger icone" data-excluir="${s.numero}" title="Excluir" aria-label="Excluir a simulação nº ${numeroSim(s.numero)}">${ICONES.excluir}</button>` : ''}
       </div></td></tr>`;
   }).join('');
 }
@@ -95,8 +96,10 @@ $('bt-senha').addEventListener('click', async () => {
 });
 $('form-busca').addEventListener('submit', (e) => { e.preventDefault(); buscar($('q').value).catch((er) => toast(er.message)); });
 $('bt-todas').addEventListener('click', () => { $('q').value = ''; buscar('').catch((er) => toast(er.message)); });
+$('bt-recarregar').innerHTML = ICONES.atualizar;
+$('bt-recarregar').addEventListener('click', () => buscar($('q').value).then(() => toast('Lista atualizada.')).catch((er) => toast(er.message)));
 $('lista').addEventListener('click', async (e) => {
-  const n = e.target.getAttribute('data-excluir');
+  const n = e.target.closest('[data-excluir]')?.getAttribute('data-excluir');
   if (!n || !confirm(`Excluir definitivamente a simulação nº ${numeroSim(n)}?`)) return;
   try { await api('DELETE', '/api/simulacoes/' + n); toast('Simulação excluída.'); buscar($('q').value); } catch (er) { toast(er.message); }
 });
@@ -126,4 +129,5 @@ $('usuarios').addEventListener('click', async (e) => {
   try { await api('PUT', '/api/usuarios/' + id, { ativo: e.target.getAttribute('data-v') === 'true' }); carregarAba('usuarios'); } catch (er) { toast(er.message); }
 });
 
+mostrarVersao();
 iniciar();

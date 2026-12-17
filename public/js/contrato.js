@@ -1,5 +1,6 @@
 import { api, esc, numeroSim } from './api.js';
 import { gerarContrato } from './modelos.js';
+import { mostrarVersao } from './versao.js';
 
 const $ = (id) => document.getElementById(id);
 const n = parseInt(new URLSearchParams(location.search).get('n'), 10);
@@ -36,4 +37,5 @@ $('bt-word').addEventListener('click', () => {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 });
 
+mostrarVersao();
 iniciar();

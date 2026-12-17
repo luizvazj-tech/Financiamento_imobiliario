@@ -105,6 +105,11 @@ h3.sub { font-size: .85rem; margin: 8px 0 -4px; color: var(--primary); text-tran
 dialog.largo { width: min(760px, 96vw); }
 dialog .ft { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 6px; }
+.btn .ico { flex: none; }
+.btn.icone { padding: 6px 9px; }
+.btn.small.icone { padding: 4px 7px; }
+.acoes-linha { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
 
 /* Diálogo de simulações salvas */
 dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(560px, 94vw); background: var(--surface); color: var(--ink); }

@@ -30,7 +30,7 @@ table.lista td.r, table.lista th.r { text-align: right; }
   <div class="in">
     <div class="brand">
       <div class="mark" aria-hidden="true">R$</div>
-      <div><h1>Cadastro de simulações</h1><p id="quem">Acesso restrito</p></div>
+      <div><h1>Cadastro de simulações</h1><p><span id="quem">Acesso restrito</span> · <span data-versao>Versão</span></p></div>
     </div>
     <nav class="actions" aria-label="Ações">
       <a class="btn small cta" href="index.html">Nova simulação</a>
@@ -82,6 +82,7 @@ table.lista td.r, table.lista th.r { text-align: right; }
       <input id="q" type="search" placeholder="Número da simulação, CPF ou nome" aria-label="Número da simulação, CPF ou nome">
       <button class="btn" type="submit">Pesquisar</button>
       <button class="btn ghost" type="button" id="bt-todas">Mostrar todas</button>
+      <button class="btn ghost icone" type="button" id="bt-recarregar" title="Atualizar a lista" aria-label="Atualizar a lista"></button>
     </form>
     <div class="tablewrap" style="margin-top:14px"><table class="lista">
       <thead><tr><th>Nº</th><th>Participante</th><th>CPF</th><th>Instrumento</th><th class="r">Saldo nas chaves</th><th class="r">1ª parcela</th><th>Atualizada</th><th></th></tr></thead>
@@ -134,6 +135,7 @@ table.lista td.r, table.lista th.r { text-align: right; }
   </section>
 </main>
 
+<footer class="footer"><strong data-versao>Versão</strong></footer>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="js/cadastro.js"></script>
 </body>

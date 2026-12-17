@@ -577,9 +577,11 @@ async function iniciar() {
 }
 
 /* ---------- cadastro no servidor ---------- */
-const CAMPOS_P = ['nome', 'cpf', 'rg', 'rgOrgao', 'nacionalidade', 'estadoCivil', 'regimeBens', 'profissao', 'matricula', 'empregador', 'endereco', 'cidadeUf', 'cep', 'email', 'telefone', 'conjugeNome', 'conjugeCpf'];
-const CAMPOS_I = ['empreendimento', 'unidade', 'endereco', 'matricula', 'cartorio', 'areaPrivativa', 'vagas', 'descricao', 'registroIncorporacao', 'afetacao'];
-const CAMPOS_K = ['vencimentoDia', 'local', 'data', 'valorLeilao', 'carencia', 'penaDistrato', 'parcelasVencimento', 'garantia', 'observacoes'];
+const CAMPOS_P = ['nome', 'cpf', 'rg', 'rgOrgao', 'nacionalidade', 'estadoCivil', 'regimeBens', 'profissao', 'matricula', 'empregador', 'endereco', 'cidadeUf', 'cep', 'email', 'telefone', 'conjugeNome', 'conjugeCpf', 'conjugeRg', 'conjugeNacionalidade', 'conjugeProfissao'];
+const CAMPOS_I = ['empreendimento', 'unidade', 'endereco', 'matricula', 'cartorio', 'areaPrivativa', 'vagas', 'descricao', 'registroIncorporacao', 'afetacao',
+  'tipoUnidade', 'fracaoIdeal', 'oficioRI', 'comarcaRI', 'inscricaoImobiliaria', 'tituloAquisitivo', 'habitese', 'cndObra', 'onus'];
+const CAMPOS_K = ['vencimentoDia', 'local', 'data', 'valorLeilao', 'carencia', 'penaDistrato', 'parcelasVencimento', 'garantia', 'observacoes',
+  'entradaForma', 'primeiraParcela', 'indice', 'indiceSubstituto', 'corretagemValor', 'corretagemResponsavel', 'corretagemBeneficiario', 'posse'];
 
 function mostrarRegistro() {
   const box = $('registro');

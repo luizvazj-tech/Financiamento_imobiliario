@@ -11,7 +11,7 @@ const DIR_PUBLICO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'
 const COOKIE = 'simfin_sessao';
 
 export const CREDOR_PADRAO = {
-  razaoSocial: 'GARBOSA EMPREENDIMENTOS',
+  razaoSocial: 'GARBOSA EMPREENDIMENTOS IMOBILIÁRIOS LTDA.',
   cnpj: '',
   endereco: '',
   cidadeUf: '',
@@ -24,9 +24,11 @@ export const CREDOR_PADRAO = {
 
 /** Campos do participante (empregado) aceitos pela API. */
 const CAMPOS_PARTICIPANTE = ['nome', 'cpf', 'rg', 'rgOrgao', 'nacionalidade', 'estadoCivil', 'regimeBens', 'profissao', 'matricula', 'empregador',
-  'endereco', 'cidadeUf', 'cep', 'email', 'telefone', 'conjugeNome', 'conjugeCpf', 'conjugeRg', 'descontoFolha'];
-const CAMPOS_IMOVEL = ['empreendimento', 'unidade', 'endereco', 'matricula', 'cartorio', 'areaPrivativa', 'vagas', 'descricao', 'registroIncorporacao', 'afetacao'];
-export const CAMPOS_CONTRATO = ['local', 'data', 'observacoes', 'vencimentoDia', 'valorLeilao', 'carencia', 'penaDistrato', 'parcelasVencimento', 'garantia'];
+  'endereco', 'cidadeUf', 'cep', 'email', 'telefone', 'conjugeNome', 'conjugeCpf', 'conjugeRg', 'conjugeNacionalidade', 'conjugeProfissao', 'descontoFolha'];
+const CAMPOS_IMOVEL = ['empreendimento', 'unidade', 'endereco', 'matricula', 'cartorio', 'areaPrivativa', 'vagas', 'descricao', 'registroIncorporacao', 'afetacao',
+  'tipoUnidade', 'fracaoIdeal', 'oficioRI', 'comarcaRI', 'inscricaoImobiliaria', 'tituloAquisitivo', 'habitese', 'cndObra', 'onus'];
+export const CAMPOS_CONTRATO = ['local', 'data', 'observacoes', 'vencimentoDia', 'valorLeilao', 'carencia', 'penaDistrato', 'parcelasVencimento', 'garantia',
+  'entradaForma', 'primeiraParcela', 'indice', 'indiceSubstituto', 'corretagemValor', 'corretagemResponsavel', 'corretagemBeneficiario', 'posse'];
 
 function limparObjeto(src, campos, max = 300) {
   const out = {};

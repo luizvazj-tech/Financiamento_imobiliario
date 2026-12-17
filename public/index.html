@@ -156,22 +156,42 @@
         <div class="field"><label for="c-telefone">Telefone</label><input id="c-telefone" maxlength="30"></div>
         <div class="field"><label for="c-conjugeNome">Cônjuge / companheiro(a)</label><input id="c-conjugeNome" maxlength="200"></div>
         <div class="field"><label for="c-conjugeCpf">CPF do cônjuge</label><input id="c-conjugeCpf" inputmode="numeric" maxlength="14"></div>
+        <div class="field"><label for="c-conjugeRg">RG do cônjuge</label><input id="c-conjugeRg" maxlength="40"></div>
+        <div class="field"><label for="c-conjugeNacionalidade">Nacionalidade do cônjuge</label><input id="c-conjugeNacionalidade" maxlength="40"></div>
+        <div class="field"><label for="c-conjugeProfissao">Profissão do cônjuge</label><input id="c-conjugeProfissao" maxlength="80"></div>
         <div class="field full"><label class="check"><input type="checkbox" id="c-descontoFolha"> Autoriza desconto das parcelas em folha de pagamento (CLT, art. 462)</label></div>
         <h3 class="full sub">Imóvel</h3>
+        <div class="field"><label for="i-tipoUnidade">Tipo de unidade</label><select id="i-tipoUnidade"><option value="">—</option><option value="lote">Lote</option><option value="casa">Casa pronta</option><option value="apartamento">Apartamento pronto</option></select></div>
         <div class="field"><label for="i-empreendimento">Empreendimento</label><input id="i-empreendimento" maxlength="200"></div>
         <div class="field"><label for="i-unidade">Unidade</label><input id="i-unidade" maxlength="60"></div>
         <div class="field full"><label for="i-endereco">Endereço do imóvel</label><input id="i-endereco" maxlength="250"></div>
         <div class="field"><label for="i-matricula">Matrícula do imóvel</label><input id="i-matricula" maxlength="60"></div>
-        <div class="field"><label for="i-cartorio">Cartório de Registro de Imóveis</label><input id="i-cartorio" maxlength="160"></div>
+        <div class="field"><label for="i-oficioRI">Ofício do Registro de Imóveis</label><input id="i-oficioRI" maxlength="20" placeholder="Ex.: 1º"></div>
+        <div class="field"><label for="i-comarcaRI">Registro de Imóveis de (comarca)</label><input id="i-comarcaRI" maxlength="120"></div>
+        <div class="field"><label for="i-inscricaoImobiliaria">Inscrição imobiliária (IPTU)</label><input id="i-inscricaoImobiliaria" maxlength="60"></div>
+        <div class="field"><label for="i-fracaoIdeal">Fração ideal</label><input id="i-fracaoIdeal" maxlength="60"></div>
+        <input type="hidden" id="i-cartorio">
         <div class="field"><label for="i-areaPrivativa">Área privativa (m²)</label><input id="i-areaPrivativa" maxlength="20"></div>
         <div class="field"><label for="i-vagas">Vagas de garagem</label><input id="i-vagas" maxlength="40"></div>
-        <div class="field"><label for="i-registroIncorporacao">Registro da incorporação</label><input id="i-registroIncorporacao" maxlength="80" placeholder="Ex.: R.3 da matrícula"></div>
+        <div class="field"><label for="i-tituloAquisitivo">Título aquisitivo da vendedora</label><input id="i-tituloAquisitivo" maxlength="80" placeholder="Ex.: R-2 / AV-5"></div>
+        <div class="field"><label for="i-registroIncorporacao">Registro do loteamento ou da incorporação</label><input id="i-registroIncorporacao" maxlength="120" placeholder="Ex.: R.3 da matrícula"></div>
+        <div class="field"><label for="i-habitese">Habite-se nº</label><input id="i-habitese" maxlength="60"></div>
+        <div class="field"><label for="i-cndObra">CND da obra nº</label><input id="i-cndObra" maxlength="60"></div>
         <div class="field"><label for="i-afetacao">Patrimônio de afetação</label><select id="i-afetacao"><option value="">—</option><option value="sim">Sim</option><option value="não">Não</option></select></div>
-        <div class="field full"><label for="i-descricao">Descrição complementar</label><textarea id="i-descricao" maxlength="1000"></textarea></div>
+        <div class="field full"><label for="i-descricao">Descrição conforme a matrícula</label><textarea id="i-descricao" maxlength="1000"></textarea></div>
+        <div class="field full"><label for="i-onus">Ônus ressalvados</label><input id="i-onus" maxlength="500" placeholder="Ex.: nenhum"><span class="hint">Compra e venda: Cláusula 1ª, § 1º</span></div>
         <h3 class="full sub">Contrato</h3>
         <div class="field"><label for="k-vencimentoDia">Dia de vencimento</label><input id="k-vencimentoDia" inputmode="numeric" maxlength="2" placeholder="10"></div>
         <div class="field"><label for="k-local">Local de assinatura</label><input id="k-local" maxlength="120"></div>
         <div class="field"><label for="k-data">Data de assinatura</label><input id="k-data" maxlength="60" placeholder="Ex.: 10 de janeiro de 2027"></div>
+        <div class="field full"><label for="k-entradaForma">Entrada paga em (data e forma)</label><input id="k-entradaForma" maxlength="200" placeholder="Ex.: 10/01/2027, por transferência bancária"></div>
+        <div class="field"><label for="k-primeiraParcela">Primeira parcela em</label><input id="k-primeiraParcela" maxlength="60" placeholder="Ex.: 10/02/2027"></div>
+        <div class="field"><label for="k-indice">Índice de correção</label><input id="k-indice" maxlength="80" value="IPCA/IBGE"></div>
+        <div class="field"><label for="k-indiceSubstituto">Índice substituto</label><input id="k-indiceSubstituto" maxlength="80" value="INPC/IBGE"></div>
+        <div class="field"><label for="k-posse">Posse (data ou condição)</label><input id="k-posse" maxlength="200" placeholder="Ex.: na assinatura"></div>
+        <div class="field"><label for="k-corretagemValor">Corretagem (R$)</label><input id="k-corretagemValor" maxlength="60" class="moeda" inputmode="numeric" placeholder="R$ 0,00 = não há"></div>
+        <div class="field"><label for="k-corretagemResponsavel">Corretagem a cargo de</label><input id="k-corretagemResponsavel" maxlength="120"></div>
+        <div class="field"><label for="k-corretagemBeneficiario">Beneficiário da corretagem</label><input id="k-corretagemBeneficiario" maxlength="160"></div>
         <div class="field"><label for="k-valorLeilao">Valor do imóvel para leilão (R$)</label><input id="k-valorLeilao" maxlength="60" class="moeda" inputmode="numeric" placeholder="R$ 0,00"><span class="hint">Compra e venda: Lei 9.514/1997, art. 24, VI</span></div>
         <div class="field"><label for="k-carencia">Carência para intimação (dias)</label><input id="k-carencia" maxlength="10" placeholder="30"></div>
         <div class="field"><label for="k-penaDistrato">Pena no distrato (% das quantias pagas)</label><input id="k-penaDistrato" maxlength="40" placeholder="até 25% (50% com afetação)"><span class="hint">Lei 4.591/1964, art. 67-A</span></div>

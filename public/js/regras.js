@@ -57,6 +57,12 @@ export function aplicarRegras(p, teto = TETO_CONFISSAO_PADRAO) {
     avisos.push(`${inst.nome}: sistema ajustado para SAC, pois a Tabela Price embute capitalização de juros, vedada nesse instrumento (Decreto 22.626/1933, art. 4º; Súmula 121/STF).`);
     out.sistema = inst.sistemas[0];
   }
+  if (inst.id === 'compraVenda' && out.sistema === 'price') {
+    avisos.push('A minuta-matriz de compra e venda da Garbosa prevê SAC com juros simples; com Tabela Price, o contrato gerado apontará a divergência.');
+  }
+  if (inst.id === 'compraVenda' && +out.mesesObra > 0) {
+    avisos.push('A minuta-matriz de compra e venda da Garbosa trata de lote, casa ou apartamento prontos e não regula fase de obra; o contrato gerado apontará a divergência.');
+  }
   const taxaM = taxaMensalDe(out.taxa, out.taxaTipo) * 100;
   if (!inst.capitalizacao && out.taxaTipo === 'anualEfetiva') {
     avisos.push('Na confissão de dívida, informe os juros como taxa mensal ou anual nominal: a taxa anual efetiva pressupõe capitalização mensal.');

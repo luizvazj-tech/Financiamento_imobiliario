@@ -1,5 +1,5 @@
 /** Versão do sistema (mantida igual à do package.json; um teste confere). */
-export const VERSAO = '2.6.0';
+export const VERSAO = '2.7.0';
 export const DATA_VERSAO = '17/12/2026';
 
 /** Ícones em SVG (traço), herdam a cor do texto. */

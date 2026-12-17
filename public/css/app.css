@@ -332,3 +332,18 @@ dialog { border-radius: var(--r-lg); box-shadow: var(--sh-2); }
 @media (max-width: 600px) { .ribbon span { flex: 1 1 45%; } }
 @media print { .ribbon span i { color: #555; } }
 .appbar .brand { width: 100%; } .appbar .brand > div { flex: 1 1 auto; min-width: 0; }
+
+/* ---------- Condições da Caixa (CEF): grifo amarelo e aviso (v2.12) ---------- */
+.cef-campo, select.cef-campo, input.cef-campo { background: #FFF3A8 !important; border-color: #D9B400 !important; color: #2b2300 !important; }
+:root[data-theme="dark"] .cef-campo { background: #5a4b00 !important; color: #fff6c8 !important; border-color: #C9A227 !important; }
+.aviso-cef { background: #FFF3A8; border: 1px solid #D9B400; border-left: 6px solid #D9B400; color: #2b2300; border-radius: var(--r-sm); padding: 12px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55; }
+.aviso-cef strong { display: block; font-size: 14px; margin-bottom: 2px; }
+:root[data-theme="dark"] .aviso-cef { background: #4a3e00; color: #fff6c8; border-color: #C9A227; }
+mark.cef { background: #FFF3A8; color: #2b2300; padding: 0 3px; border-radius: 3px; }
+.ribbon span.cef { background: #FFF3A8; border-color: #D9B400; }
+.ribbon span.cef i, .ribbon span.cef b { color: #2b2300; }
+@media print { .aviso-cef, mark.cef { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+#aba-cef td:first-child { white-space: normal; min-width: 220px; max-width: 300px; }
+#aba-cef td input { width: 6.5em; font: inherit; font-size: 13px; padding: 3px 5px; text-align: right; }
+#aba-cef td input[data-f="rendaMax"], #aba-cef td input[data-f="teto"] { width: 8em; }
+#aba-cef th, #aba-cef td { padding-left: 6px; padding-right: 6px; }

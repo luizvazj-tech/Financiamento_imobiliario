@@ -60,6 +60,8 @@ async function carregarAba(aba) {
   if (aba === 'credor') {
     const c = await api('GET', '/api/config/credor');
     for (const [k, v] of Object.entries(c)) if ($('cr-' + k)) $('cr-' + k).value = v;
+  } else if (aba === 'cef') {
+    mostrarCEF(await api('GET', '/api/config/cef'));
   } else if (aba === 'regras') {
     $('t-mensal').value = (await api('GET', '/api/regras')).tetoConfissao;
   } else if (aba === 'usuarios') {
@@ -127,6 +129,36 @@ $('usuarios').addEventListener('click', async (e) => {
   const id = e.target.getAttribute('data-ativo');
   if (!id) return;
   try { await api('PUT', '/api/usuarios/' + id, { ativo: e.target.getAttribute('data-v') === 'true' }); carregarAba('usuarios'); } catch (er) { toast(er.message); }
+});
+
+/* ---------- condições de referência da CEF ---------- */
+let cefLinhas = [];
+const nBR = (v) => (v == null ? '' : String(v).replace('.', ','));
+const lerN = (v) => { const t = String(v || '').trim().replace(/\./g, '').replace(',', '.'); return t === '' ? null : +t; };
+const lerTaxa = (v) => { const t = String(v || '').trim().replace(',', '.'); return t === '' ? null : +t; };
+function mostrarCEF(c) {
+  cefLinhas = c.linhas;
+  $('cef-fonte').value = c.fonte || '';
+  $('cef-linhas').innerHTML = cefLinhas.map((l, i) => `<tr data-i="${i}">
+    <td>${esc(l.nome)}${l.nota ? `<div class="notes">${esc(l.nota)}</div>` : ''}</td>
+    <td class="r"><input data-f="rendaMax" value="${l.rendaMax == null ? '' : l.rendaMax.toLocaleString('pt-BR')}" placeholder="sem limite"></td>
+    <td class="r"><input data-f="teto" value="${l.teto == null ? '' : l.teto.toLocaleString('pt-BR')}" placeholder="sem teto"></td>
+    ${[['nne', 0], ['nne', 1], ['sul', 0], ['sul', 1]].map(([r, k]) => `<td class="r"><input data-t="${r}.${k}" value="${nBR(l.taxas?.[r]?.[k])}" placeholder="—"></td>`).join('')}
+    <td><input type="checkbox" data-f="confirmado"${l.confirmado !== false ? ' checked' : ''}></td></tr>`).join('');
+}
+$('form-cef').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const linhas = cefLinhas.map((l, i) => {
+    const tr = document.querySelector(`#cef-linhas tr[data-i="${i}"]`);
+    const taxas = { nne: [null, null], sul: [null, null] };
+    tr.querySelectorAll('[data-t]').forEach((inp) => { const [r, k] = inp.dataset.t.split('.'); taxas[r][+k] = lerTaxa(inp.value); });
+    return { ...l, rendaMax: lerN(tr.querySelector('[data-f="rendaMax"]').value), teto: lerN(tr.querySelector('[data-f="teto"]').value), taxas, confirmado: tr.querySelector('[data-f="confirmado"]').checked };
+  });
+  try { mostrarCEF(await api('PUT', '/api/config/cef', { linhas, fonte: $('cef-fonte').value })); toast('Condições da CEF salvas.'); } catch (er) { toast(er.message); }
+});
+$('cef-padrao').addEventListener('click', async () => {
+  if (!confirm('Restaurar as condições padrão da CEF (Ministério das Cidades, 28/10/2026)?')) return;
+  try { mostrarCEF(await api('DELETE', '/api/config/cef')); toast('Condições padrão restauradas.'); } catch (er) { toast(er.message); }
 });
 
 mostrarVersao();

@@ -3,6 +3,7 @@ import { aplicarRegras, INSTRUMENTOS, TETO_CONFISSAO_PADRAO } from './regras.js'
 import { api, usuarioAtual, formatarCpf, numeroSim } from './api.js';
 import { gerarContrato, OPCOES_LACUNA } from './modelos.js';
 import { marcar, processando } from './estado.js';
+import { CEF_PADRAO, FONTE_CEF, resolverCEF } from './cef.js';
 import { VERSAO, ICONES, mostrarVersao } from './versao.js';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -27,6 +28,7 @@ const EXEMPLO = {
   taxa: 0.99, taxaTipo: 'mensal', prazo: 240, sistema: '', correcaoPos: 0,
   taxaAdm: 0, valorAvaliacao: 0, mip: 0, dfi: 0,
   baloes: [{ mes: 12, valor: 10000, rep: 12, modo: 'prazo' }],
+  cef: '', cefRenda: 0, cefRegiao: 'sul', cefCotista: true,
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 let S = clone(EXEMPLO);
@@ -38,6 +40,7 @@ let rascunho = {};
 let pendMinuta = null;  // nº de campos vazios da minuta (null = aba indisponível)
 let alterado = false;    // parâmetros mudaram desde a última gravação no cadastro
 let salvoNav = false, linkCopiado = false;      // campos da minuta editados na aba "Dados do contrato" e ainda não gravados
+let linhasCEF = CEF_PADRAO; let fonteCEF = FONTE_CEF; let cefAtual = null;
 let reg = null; // registro do cadastro carregado (número, participante, imóvel)
 
 const CAMPOS_NUM = ['valor', 'sinal', 'mesesObra', 'inccProjetado', 'parcelaObra', 'qtdParcelasObra', 'taxa', 'prazo', 'correcaoPos', 'taxaAdm', 'valorAvaliacao', 'mip', 'dfi'];
@@ -138,6 +141,11 @@ function preencher() {
   $('sistema').value = S.sistema;
   $('instrumento').value = S.instrumento || 'compraVenda';
   $('taxaTipo').value = S.taxaTipo || 'mensal';
+  opcoesCEF();
+  $('cef').value = S.cef || '';
+  $('cefRenda').value = S.cefRenda ? moedaTexto(S.cefRenda) : '';
+  $('cefRegiao').value = S.cefRegiao || 'sul';
+  $('cefCotista').checked = S.cefCotista !== false;
   if (!S.valorAvaliacao) $('valorAvaliacao').value = '';
   renderBaloes();
   renderBaloesObra();
@@ -155,6 +163,48 @@ function lerEntradas() {
   S.sistema = $('sistema').value;
   S.instrumento = $('instrumento').value;
   S.taxaTipo = $('taxaTipo').value;
+  S.cef = $('cef').value;
+  S.cefRenda = lerMoeda($('cefRenda').value);
+  S.cefRegiao = $('cefRegiao').value;
+  S.cefCotista = $('cefCotista').checked;
+  aplicarCEFTela();
+}
+
+/* ---------- condições de referência da Caixa (CEF) ---------- */
+function opcoesCEF() {
+  const sel = $('cef');
+  const atual = sel.value || S.cef || '';
+  sel.innerHTML = '<option value="">Próprias da Garbosa (informar juros abaixo)</option><option value="auto">Caixa (CEF): faixa identificada pela renda</option>'
+    + linhasCEF.map((l) => `<option value="${esc(l.id)}">Caixa (CEF): ${esc(l.nome)}</option>`).join('');
+  sel.value = atual;
+}
+
+/** Com condições da CEF: taxa nominal anual da linha, campos grifados e travados. */
+function aplicarCEFTela() {
+  cefAtual = resolverCEF(S, linhasCEF);
+  const ativo = !!S.cef;
+  document.querySelectorAll('.cef-dep').forEach((e) => { e.hidden = !ativo; });
+  for (const id of ['taxa', 'taxaTipo', 'cef']) {
+    $(id).classList.toggle('cef-campo', ativo);
+  }
+  $('taxa').readOnly = ativo && cefAtual?.taxa != null;
+  $('taxaTipo').disabled = ativo && cefAtual?.taxa != null;
+  if (ativo && cefAtual?.taxa != null) {
+    S.taxa = cefAtual.taxa;
+    S.taxaTipo = 'anualNominal';
+    $('taxa').value = pctTexto(S.taxa);
+    $('taxaTipo').value = 'anualNominal';
+    $('taxa').title = $('taxaTipo').title = 'Definido pelas condições de referência da Caixa Econômica Federal';
+  } else {
+    $('taxa').title = $('taxaTipo').title = '';
+  }
+}
+
+function avisoCEF() {
+  if (!S.cef || !cefAtual) return '';
+  const l = cefAtual.linha;
+  const ast = l && !l.confirmado ? '**' : '';
+  return `<div class="aviso-cef" role="note"><strong>Condições da Caixa Econômica Federal (CEF).</strong> ${l ? `Simulação com as condições de referência da linha <b>${esc(l.nome)}</b>: juros de <b>${pct.format(cefAtual.taxa)}% ao ano, nominais${ast}</b>${S.cefCotista === false ? ', não cotista do FGTS' : ', cotista do FGTS'}, região ${S.cefRegiao === 'nne' ? 'Norte e Nordeste' : 'Sul, Sudeste e Centro-Oeste'}${l.teto ? `; imóvel de até ${R(l.teto)}` : ''}${l.nota ? ` (${esc(l.nota)}${ast})` : ''}. ` : ''}Estas condições são da Caixa Econômica Federal, não da Garbosa Empreendimentos, e dependem de análise de crédito e de alteração pelo banco e pelo programa. Fonte: ${esc(fonteCEF)}.${ast ? ' ** Fonte única ou leitura não confirmada da tabela oficial.' : ''}${cefAtual.avisos.length ? `<br>${cefAtual.avisos.map(esc).join(' ')}` : ''}</div>`;
 }
 
 /** Aplica as regras do instrumento e mostra avisos e bloqueios. */
@@ -286,12 +336,13 @@ function calcular() {
   const temBalao = S.baloes.some((b) => +b.valor > 0);
   const nConhecidos = lerIndices(S.inccConhecidos).length;
   const temEnc = S.taxaAdm > 0 || S.mip > 0 || S.dfi > 0;
-  let html = '';
+  let html = avisoCEF();
   for (const b of rg.bloqueios) html += `<div class="alert no-print"><strong>O contrato não poderá ser gerado com estes parâmetros.</strong>${b}</div>`;
 
   // Premissas (aparece na impressão)
   html += `<section class="card" data-aba="premissas"><h2>Premissas da simulação</h2><div class="tablewrap"><table><tbody>
     <tr><td>Instrumento</td><td>${INSTRUMENTOS[S.instrumento]?.nome || ''}</td></tr>
+    <tr><td>Condições de referência</td><td>${S.cef && cefAtual?.linha ? `<mark class="cef">Caixa Econômica Federal: ${esc(cefAtual.linha.nome)}, ${pct.format(cefAtual.taxa)}% a.a. nominais</mark>` : 'Próprias da Garbosa'}</td></tr>
     <tr><td>Preço na data-base (${rotuloMes(S.dataBase, 0)})</td><td>${R(S.valor)}</td></tr>
     <tr><td>Entrada / sinal</td><td>${R(S.sinal)}</td></tr>
     <tr><td>Meses até as chaves</td><td>${S.mesesObra}${temObra ? ' (' + rotuloMes(S.dataBase, S.mesesObra) + ')' : ''}</td></tr>
@@ -461,8 +512,9 @@ function ribbon(r, temEnc) {
     chips.push(['CET', pct.format(mensalParaAnual(r.fin.cet) * 100) + '% a.a.']);
   }
   chips.push(['Instrumento', S.instrumento === 'confissao' ? 'Confissão de dívida' : 'Compra e venda']);
+  if (S.cef && cefAtual?.linha) chips.push(['Condições', 'Caixa (CEF)']);
   chips.push(['Custo total', R(r.custoTotal)]);
-  el.innerHTML = chips.map(([k, v], i) => `<span${i === chips.length - 1 ? ' class="dest"' : ''}><i>${k}</i><b>${esc(v)}</b></span>`).join('');
+  el.innerHTML = chips.map(([k, v], i) => `<span${i === chips.length - 1 ? ' class="dest"' : k === 'Condições' ? ' class="cef"' : ''}><i>${k}</i><b>${esc(v)}</b></span>`).join('');
   $('params-hint').textContent = INSTRUMENTOS[S.instrumento]?.curto || '';
 }
 
@@ -559,6 +611,8 @@ async function iniciar() {
   $('sistema').addEventListener('change', aposMudanca);
   $('instrumento').addEventListener('change', aposMudanca);
   $('taxaTipo').addEventListener('change', aposMudanca);
+  for (const id of ['cef', 'cefRegiao', 'cefCotista']) $(id).addEventListener('change', aposMudanca);
+  $('cefRenda').addEventListener('input', aposMudanca);
   for (const [box, lista, rr] of [['baloes', 'baloes', renderBaloes], ['baloesObra', 'baloesObra', renderBaloesObra]]) {
     $(box).addEventListener('input', onBalao(lista));
     $(box).addEventListener('change', onBalao(lista));
@@ -731,6 +785,10 @@ $('resultado').addEventListener('click', (e) => { if (e.target.closest('#bt-salv
 
 async function conectarServidor() {
   usuario = await usuarioAtual();
+  try {
+    const c = await api('GET', '/api/config/cef');
+    if (Array.isArray(c?.linhas) && c.linhas.length) { linhasCEF = c.linhas; fonteCEF = c.fonte || FONTE_CEF; opcoesCEF(); $('cef').value = S.cef || ''; calcular(); }
+  } catch { /* modo estático: usa os padrões */ }
   if (usuario) { try { credorDados = await api('GET', '/api/config/credor'); } catch { /* sem acesso */ } }
   try { teto = (await api('GET', '/api/regras')).tetoConfissao || teto; calcular(); } catch { /* modo estático */ }
   if (!usuario) {

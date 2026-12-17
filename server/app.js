@@ -6,9 +6,32 @@ import { digitos, cpfValido, normalizarBusca, texto } from './util.js';
 import { simularTudo, entradasDeParametros } from '../public/js/core.js';
 import { VERSAO } from '../public/js/versao.js';
 import { aplicarRegras, TETO_CONFISSAO_PADRAO, INSTRUMENTOS } from '../public/js/regras.js';
+import { CEF_PADRAO, FONTE_CEF } from '../public/js/cef.js';
 
 const DIR_PUBLICO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const COOKIE = 'simfin_sessao';
+
+/** Valida a tabela de condições da CEF enviada pelo administrador. */
+function validarLinhasCEF(lista) {
+  if (!Array.isArray(lista) || !lista.length || lista.length > 30) return null;
+  const nOuNulo = (v, max) => (v === null || v === '' || v === undefined ? null : Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : NaN);
+  const out = [];
+  for (const l of lista) {
+    const id = String(l?.id || '').replace(/[^\w-]/g, '').slice(0, 40);
+    const nome = texto(l?.nome, 120);
+    if (!id || !nome) return null;
+    const taxas = {};
+    for (const r of ['nne', 'sul']) {
+      const t = l?.taxas?.[r] || [];
+      taxas[r] = [nOuNulo(t[0], 30), nOuNulo(t[1], 30)];
+      if (taxas[r].some((x) => Number.isNaN(x))) return null;
+    }
+    const rendaMax = nOuNulo(l.rendaMax, 1e7), teto = nOuNulo(l.teto, 1e9);
+    if (Number.isNaN(rendaMax) || Number.isNaN(teto)) return null;
+    out.push({ id, nome, rendaMax, teto, taxas, confirmado: l.confirmado !== false, nota: texto(l.nota, 300) });
+  }
+  return out;
+}
 
 export const CREDOR_PADRAO = {
   razaoSocial: 'GARBOSA EMPREENDIMENTOS IMOBILIÁRIOS LTDA.',
@@ -254,6 +277,24 @@ export function criarApp({ store, segredo, producao = false }) {
     await store.gravarConfig('credor', v);
     auditar(req, 'config_credor');
     res.json({ ...CREDOR_PADRAO, ...v });
+  }));
+  /* Condições de referência da Caixa (somente comparação). Leitura aberta; alteração pelo administrador. */
+  app.get('/api/config/cef', assinc(async (req, res) => {
+    const c = await store.lerConfig('condicoesCEF');
+    res.json({ linhas: c?.linhas?.length ? c.linhas : CEF_PADRAO, fonte: c?.fonte || FONTE_CEF, personalizado: !!c?.linhas?.length });
+  }));
+  app.put('/api/config/cef', exigeLogin, exigeAdmin, assinc(async (req, res) => {
+    const linhas = validarLinhasCEF(req.body?.linhas);
+    if (!linhas) return res.status(400).json({ erro: 'Dados das condições da Caixa inválidos: confira taxas (0 a 30% a.a.), renda e teto.' });
+    const fonte = texto(req.body?.fonte, 300) || FONTE_CEF;
+    await store.gravarConfig('condicoesCEF', { linhas, fonte });
+    auditar(req, 'config_cef');
+    res.json({ linhas, fonte, personalizado: true });
+  }));
+  app.delete('/api/config/cef', exigeLogin, exigeAdmin, assinc(async (req, res) => {
+    await store.gravarConfig('condicoesCEF', {});
+    auditar(req, 'config_cef_padrao');
+    res.json({ linhas: CEF_PADRAO, fonte: FONTE_CEF, personalizado: false });
   }));
   app.put('/api/config/teto', exigeLogin, exigeAdmin, assinc(async (req, res) => {
     const mensal = +req.body?.mensal;

@@ -137,3 +137,17 @@ test('administração: teto, credor, usuários e auditoria', async () => {
   assert.equal((await api('DELETE', '/api/simulacoes/1')).status, 403);
   assert.equal((await api('GET', '/api/simulacoes')).status, 200);
 });
+
+test('condições da CEF: leitura aberta; alteração só por administrador, com validação', async () => {
+  const g = await api('GET', '/api/config/cef');
+  assert.equal(g.status, 200);
+  assert.ok(g.corpo.linhas.some((l) => l.id === 'mcmv3'));
+  await api('POST', '/api/login', { email: 'admin@teste', senha: 'senha-forte-123' });
+  assert.equal((await api('PUT', '/api/config/cef', { linhas: [{ id: 'x', nome: 'X', taxas: { nne: [99, 1], sul: [1, 1] } }] })).status, 400);
+  const linhas = g.corpo.linhas.map((l) => (l.id === 'mcmv3' ? { ...l, taxas: { nne: [7.5, 8], sul: [7.5, 8] } } : l));
+  const p = await api('PUT', '/api/config/cef', { linhas });
+  assert.equal(p.status, 200);
+  assert.equal((await api('GET', '/api/config/cef')).corpo.linhas.find((l) => l.id === 'mcmv3').taxas.sul[0], 7.5);
+  assert.equal((await api('DELETE', '/api/config/cef')).corpo.personalizado, false);
+  assert.equal((await api('GET', '/api/config/cef')).corpo.linhas.find((l) => l.id === 'mcmv3').taxas.sul[0], 7.66);
+});

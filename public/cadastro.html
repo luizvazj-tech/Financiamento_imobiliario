@@ -6,13 +6,13 @@
 <title>Cadastro de simulações</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0a2a4f">
-<script type="module" src="js/tema.js?v=2.11.0"></script>
+<script type="module" src="js/tema.js?v=2.12.0"></script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/brand.css?v=2.11.0">
-<link rel="stylesheet" href="css/app.css?v=2.11.0">
+<link rel="stylesheet" href="css/brand.css?v=2.12.0">
+<link rel="stylesheet" href="css/app.css?v=2.12.0">
 <style>
 .wrap.narrow { max-width: 440px; }
 .busca { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -77,6 +77,7 @@ table.lista td.r, table.lista th.r { text-align: right; }
     <button type="button" class="btn small ghost" role="tab" data-aba="simulacoes" aria-selected="true">Simulações</button>
     <button type="button" class="btn small ghost" role="tab" data-aba="credor" data-admin hidden>Dados do credor</button>
     <button type="button" class="btn small ghost" role="tab" data-aba="regras" data-admin hidden>Regras</button>
+    <button type="button" class="btn small ghost" role="tab" data-aba="cef" data-admin hidden>Condições CEF</button>
     <button type="button" class="btn small ghost" role="tab" data-aba="usuarios" data-admin hidden>Usuários</button>
     <button type="button" class="btn small ghost" role="tab" data-aba="auditoria" data-admin hidden>Registro de acessos</button>
   </div>
@@ -93,6 +94,19 @@ table.lista td.r, table.lista th.r { text-align: right; }
       <thead><tr><th>Nº</th><th>Participante</th><th>CPF</th><th>Instrumento</th><th class="r">Saldo nas chaves</th><th class="r">1ª parcela</th><th>Atualizada</th><th></th></tr></thead>
       <tbody id="lista"></tbody>
     </table></div>
+  </section>
+
+  <section class="card aba" id="aba-cef" hidden>
+    <h2>Condições de referência da Caixa Econômica Federal</h2>
+    <p class="lead">Taxas nominais ao ano usadas apenas para comparação no simulador, sempre grifadas em amarelo e acompanhadas de aviso. Desmarque “Oficial” para que a taxa apareça com dois asteriscos (**), indicando fonte única ou não confirmada.</p>
+    <form id="form-cef">
+      <div class="tablewrap"><table class="lista">
+        <thead><tr><th>Linha</th><th class="r">Renda máx. (R$)</th><th class="r">Teto do imóvel (R$)</th><th class="r">N/NE cotista</th><th class="r">N/NE não cotista</th><th class="r">S/SE/CO cotista</th><th class="r">S/SE/CO não cotista</th><th>Oficial</th></tr></thead>
+        <tbody id="cef-linhas"></tbody>
+      </table></div>
+      <div class="field full" style="margin-top:12px"><label for="cef-fonte">Fonte</label><input id="cef-fonte" maxlength="300"></div>
+      <div class="row-actions" style="margin-top:12px"><button class="btn" type="submit">Salvar condições</button> <button class="btn ghost" type="button" id="cef-padrao">Restaurar padrão</button></div>
+    </form>
   </section>
 
   <section class="card aba" id="aba-credor" hidden>
@@ -142,6 +156,6 @@ table.lista td.r, table.lista th.r { text-align: right; }
 
 <footer class="footer"><strong data-versao>Versão</strong></footer>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/cadastro.js?v=2.11.0"></script>
+<script type="module" src="js/cadastro.js?v=2.12.0"></script>
 </body>
 </html>

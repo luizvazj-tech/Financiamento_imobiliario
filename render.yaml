@@ -1,11 +1,13 @@
 # Blueprint do Render: servidor Node (simulador, cadastro e contratos) e banco Postgres.
+# Planos gratuitos, para teste: o servidor hiberna sem uso e o banco gratuito expira em 30 dias.
+# Para produção, trocar para plan: starter (web) e plan: basic-256mb (banco).
 # O build executa os testes; se algum falhar, a implantação é interrompida.
 services:
   - type: web
     runtime: node
     name: simulador-financiamento
-    plan: starter
-    region: virginia
+    plan: free
+    region: oregon
     buildCommand: npm ci && npm test
     startCommand: npm start
     healthCheckPath: /api/saude
@@ -28,7 +30,6 @@ services:
 
 databases:
   - name: simulador-financiamento-db
-    plan: basic-256mb
-    region: virginia
-    databaseName: simulador
-    user: simulador
+    plan: free
+    region: oregon
+    postgresMajorVersion: "16"

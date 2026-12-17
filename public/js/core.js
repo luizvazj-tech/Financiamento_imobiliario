@@ -234,3 +234,14 @@ export function simularTudo(e) {
   const custoTotal = sinal + obra.pagoCorrigido + fin.pago + fin.totBaloes;
   return { valor, sinal, obra, P, fin, base, custoTotal };
 }
+
+/** Converte os parâmetros da tela (taxas em %) nas entradas do núcleo (decimais). */
+export function entradasDeParametros(p) {
+  return {
+    valor: +p.valor || 0, sinal: +p.sinal || 0,
+    mesesObra: +p.mesesObra || 0, inccProjetado: (+p.inccProjetado || 0) / 100, inccConhecidos: lerIndices(p.inccConhecidos),
+    parcelaObra: +p.parcelaObra || 0, qtdParcelasObra: +p.qtdParcelasObra || 0, baloesObra: p.baloesObra || [],
+    taxa: (+p.taxa || 0) / 100, prazo: Math.min(Math.max(Math.floor(+p.prazo) || 1, 1), 600), sistema: p.sistema,
+    correcaoPos: (+p.correcaoPos || 0) / 100, baloes: p.baloes || [],
+  };
+}

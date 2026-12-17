@@ -1,4 +1,6 @@
 import { simularTudo, lerIndices, mensalParaAnual } from './core.js';
+import { aplicarRegras, INSTRUMENTOS, TETO_CONFISSAO_PADRAO } from './regras.js';
+import { api, usuarioAtual, formatarCpf, numeroSim } from './api.js';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -15,6 +17,7 @@ const CHAVE_TEMA = 'simfin.tema';
 // Exemplo: INCC-M (FGV) de abril a novembro de 2026 e cenário-base de 0,5471% a.m.
 // (variação dos últimos 12 meses), conforme a memória de cálculo das conversas iniciais.
 const EXEMPLO = {
+  instrumento: 'compraVenda',
   valor: 297000, sinal: 30000, dataBase: '2026-03',
   mesesObra: 24, inccProjetado: 0.5471, inccConhecidos: '1,04; 0,77; 0,85; 0,62; 0,85; 0,25; 0,35; 0,30',
   parcelaObra: 1000, qtdParcelasObra: 24,
@@ -25,6 +28,9 @@ const EXEMPLO = {
 const clone = (o) => JSON.parse(JSON.stringify(o));
 let S = clone(EXEMPLO);
 let ultimo = null;
+let teto = TETO_CONFISSAO_PADRAO;
+let usuario = null;
+let reg = null; // registro do cadastro carregado (número, participante, imóvel)
 
 const CAMPOS_NUM = ['valor', 'sinal', 'mesesObra', 'inccProjetado', 'parcelaObra', 'qtdParcelasObra', 'taxa', 'prazo', 'correcaoPos'];
 
@@ -84,6 +90,7 @@ function preencher() {
   $('dataBase').value = S.dataBase;
   $('inccConhecidos').value = S.inccConhecidos;
   $('sistema').value = S.sistema;
+  $('instrumento').value = S.instrumento || 'compraVenda';
   renderBaloes();
   renderBaloesObra();
 }
@@ -98,6 +105,19 @@ function lerEntradas() {
   S.dataBase = $('dataBase').value || EXEMPLO.dataBase;
   S.inccConhecidos = $('inccConhecidos').value;
   S.sistema = $('sistema').value;
+  S.instrumento = $('instrumento').value;
+}
+
+/** Aplica as regras do instrumento e mostra avisos e bloqueios. */
+function regras() {
+  const r = aplicarRegras(S, teto);
+  const inst = r.instrumento;
+  $('sistema').querySelector('option[value="price"]').disabled = !inst.sistemas.includes('price');
+  if (r.params.sistema !== S.sistema) { S.sistema = r.params.sistema; $('sistema').value = S.sistema; }
+  $('instrumento-base').textContent = 'Base legal: ' + inst.base + (inst.capitalizacao ? '' : `. Teto: ${pct.format(teto)}% a.m., sem capitalização, somente SAC.`);
+  $('regras-msg').innerHTML = r.avisos.map((a) => `<div class="aviso">${a}</div>`).join('') +
+    r.bloqueios.map((b) => `<div class="alert" style="margin-bottom:8px"><strong>Regra do instrumento</strong>${b}</div>`).join('');
+  return r;
 }
 
 function htmlBalao(b, k, obra) {
@@ -206,6 +226,7 @@ function calcular() {
   $('prazo-anos').textContent = anosMeses(S.prazo);
   $('chaves-em').textContent = S.mesesObra ? 'chaves em ' + rotuloMes(S.dataBase, S.mesesObra) : 'imóvel pronto';
 
+  const rg = regras();
   const out = $('resultado');
   if (S.valor <= 0) { out.innerHTML = '<div class="alert"><strong>Informe o preço do imóvel.</strong>Digite um valor maior que zero.</div>'; return; }
   if (S.valor - S.sinal <= 0) { out.innerHTML = '<div class="alert"><strong>A entrada cobre todo o preço.</strong>Não há saldo a pagar. Reduza a entrada.</div>'; return; }
@@ -217,9 +238,11 @@ function calcular() {
   const temBalao = S.baloes.some((b) => +b.valor > 0);
   const nConhecidos = lerIndices(S.inccConhecidos).length;
   let html = '';
+  for (const b of rg.bloqueios) html += `<div class="alert no-print"><strong>O contrato não poderá ser gerado com estes parâmetros.</strong>${b}</div>`;
 
   // Premissas (aparece na impressão)
   html += `<section class="card print-only"><h2>Premissas da simulação</h2><div class="tablewrap"><table><tbody>
+    <tr><td>Instrumento</td><td>${INSTRUMENTOS[S.instrumento]?.nome || ''}</td></tr>
     <tr><td>Preço na data-base (${rotuloMes(S.dataBase, 0)})</td><td>${R(S.valor)}</td></tr>
     <tr><td>Entrada / sinal</td><td>${R(S.sinal)}</td></tr>
     <tr><td>Meses até as chaves</td><td>${S.mesesObra}${temObra ? ' (' + rotuloMes(S.dataBase, S.mesesObra) + ')' : ''}</td></tr>
@@ -384,7 +407,7 @@ function aplicarTema(t) {
   else document.documentElement.removeAttribute('data-theme');
 }
 
-function iniciar() {
+async function iniciar() {
   const doLink = location.hash.startsWith('#s=') ? decodificar(location.hash.slice(3)) : null;
   let local = null;
   try { local = JSON.parse(localStorage.getItem(CHAVE_ATUAL)); } catch { /* ignora */ }
@@ -399,9 +422,11 @@ function iniciar() {
 
   preencher();
   calcular();
+  await conectarServidor();
 
   for (const id of [...CAMPOS_NUM, 'dataBase', 'inccConhecidos']) $(id).addEventListener('input', aposMudanca);
   $('sistema').addEventListener('change', aposMudanca);
+  $('instrumento').addEventListener('change', aposMudanca);
   for (const [box, lista, rr] of [['baloes', 'baloes', renderBaloes], ['baloesObra', 'baloesObra', renderBaloesObra]]) {
     $(box).addEventListener('input', onBalao(lista));
     $(box).addEventListener('change', onBalao(lista));
@@ -451,5 +476,75 @@ function iniciar() {
     try { localStorage.setItem(CHAVE_TEMA, escuro ? 'dark' : 'light'); } catch { /* ignora */ }
   });
 }
+
+/* ---------- cadastro no servidor ---------- */
+const CAMPOS_P = ['nome', 'cpf', 'rg', 'rgOrgao', 'nacionalidade', 'estadoCivil', 'regimeBens', 'profissao', 'matricula', 'empregador', 'endereco', 'cidadeUf', 'cep', 'email', 'telefone', 'conjugeNome', 'conjugeCpf'];
+const CAMPOS_I = ['empreendimento', 'unidade', 'endereco', 'matricula', 'cartorio', 'areaPrivativa', 'vagas', 'descricao', 'registroIncorporacao', 'afetacao'];
+const CAMPOS_K = ['vencimentoDia', 'local', 'data', 'valorLeilao', 'carencia', 'penaDistrato', 'parcelasVencimento', 'garantia', 'observacoes'];
+
+function mostrarRegistro() {
+  const box = $('registro');
+  if (!reg) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<div><span class="n">Simulação nº ${numeroSim(reg.numero)}</span> · ${esc(reg.nome)}${reg.cpf ? ' · CPF ' + formatarCpf(reg.cpf) : ''}${reg.titulo ? ' · ' + esc(reg.titulo) : ''}</div>
+    <div class="btns"><a class="btn small" href="contrato.html?n=${reg.numero}">Gerar contrato</a><button type="button" class="btn ghost small" id="bt-desvincular">Nova simulação a partir desta</button></div>`;
+  $('bt-desvincular').addEventListener('click', () => { reg = null; history.replaceState(null, '', location.pathname); mostrarRegistro(); toast('Ao salvar no cadastro, será criado um novo número.'); });
+}
+
+async function conectarServidor() {
+  usuario = await usuarioAtual();
+  try { teto = (await api('GET', '/api/regras')).tetoConfissao || teto; calcular(); } catch { /* modo estático */ }
+  if (!usuario) {
+    const a = $('bt-cadastro'); a.hidden = false; a.textContent = 'Entrar';
+    return;
+  }
+  $('bt-cadastrar').hidden = false;
+  $('bt-cadastro').hidden = false;
+  const n = parseInt(new URLSearchParams(location.search).get('n'), 10);
+  if (n) {
+    try {
+      reg = await api('GET', '/api/simulacoes/' + n);
+      S = normalizar(reg.parametros);
+      preencher(); calcular();
+      mostrarRegistro();
+    } catch (e) { toast(e.message); }
+  }
+}
+
+function abrirCadastro() {
+  const p = reg?.participante || {}, im = reg?.imovel || {}, k = reg?.contrato || {};
+  $('c-titulo').value = reg?.titulo || '';
+  for (const c of CAMPOS_P) if (p[c] !== undefined) $('c-' + c).value = c.toLowerCase().includes('cpf') ? formatarCpf(p[c]) : p[c];
+  $('c-descontoFolha').checked = p.descontoFolha === true || p.descontoFolha === 'true';
+  for (const c of CAMPOS_I) if (im[c] !== undefined) $('i-' + c).value = im[c];
+  for (const c of CAMPOS_K) if (k[c] !== undefined) $('k-' + c).value = k[c];
+  $('cad-erro').hidden = true;
+  $('cad-salvar').textContent = reg ? `Atualizar nº ${numeroSim(reg.numero)}` : 'Salvar e gerar número';
+  $('dlg-cadastro').showModal();
+}
+
+async function salvarCadastro(e) {
+  e.preventDefault();
+  lerEntradas();
+  const corpo = { titulo: $('c-titulo').value, participante: {}, imovel: {}, contrato: {}, parametros: clone(S) };
+  for (const c of CAMPOS_P) corpo.participante[c] = $('c-' + c).value;
+  corpo.participante.descontoFolha = $('c-descontoFolha').checked;
+  for (const c of CAMPOS_I) corpo.imovel[c] = $('i-' + c).value;
+  for (const c of CAMPOS_K) corpo.contrato[c] = $('k-' + c).value;
+  try {
+    reg = reg ? await api('PUT', '/api/simulacoes/' + reg.numero, corpo) : await api('POST', '/api/simulacoes', corpo);
+    history.replaceState(null, '', location.pathname + '?n=' + reg.numero);
+    mostrarRegistro();
+    $('dlg-cadastro').close();
+    toast(`Simulação nº ${numeroSim(reg.numero)} salva no cadastro.`);
+  } catch (err) {
+    $('cad-erro').hidden = false;
+    $('cad-erro').textContent = err.message;
+  }
+}
+
+$('bt-cadastrar').addEventListener('click', abrirCadastro);
+$('cad-fechar').addEventListener('click', () => $('dlg-cadastro').close());
+$('form-cadastro').addEventListener('submit', salvarCadastro);
 
 iniciar();

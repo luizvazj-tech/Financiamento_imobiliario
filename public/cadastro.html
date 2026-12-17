@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadastro de simulações</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a2a4f">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/brand.css">
+<link rel="stylesheet" href="css/app.css">
+<style>
+.wrap.narrow { max-width: 440px; }
+.busca { display: flex; gap: 8px; flex-wrap: wrap; }
+.busca input { flex: 1 1 260px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 42px; }
+table.lista td, table.lista th { text-align: left; }
+table.lista td.r, table.lista th.r { text-align: right; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.tabs button[aria-selected="true"] { background: var(--primary); color: var(--primary-ink); }
+.pill { display: inline-block; font-size: .72rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line); color: var(--muted); }
+.pill.cv { border-color: var(--primary); color: var(--primary); }
+.pill.cd { border-color: var(--accent-strong); color: var(--accent-strong); }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="in">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">R$</div>
+      <div><h1>Cadastro de simulações</h1><p id="quem">Acesso restrito</p></div>
+    </div>
+    <nav class="actions" aria-label="Ações">
+      <a class="btn small cta" href="index.html">Nova simulação</a>
+      <button type="button" class="btn small" id="bt-senha" hidden>Alterar senha</button>
+      <button type="button" class="btn small" id="bt-sair" hidden>Sair</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap narrow" id="tela-login" hidden>
+  <section class="card">
+    <h2>Entrar</h2>
+    <form id="form-login" class="fields" style="grid-template-columns:1fr">
+      <div class="field"><label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="l-senha">Senha</label><input id="l-senha" type="password" autocomplete="current-password" required></div>
+      <div class="alert" id="l-erro" hidden></div>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+  </section>
+  <p class="notes" id="sem-servidor" hidden>O cadastro depende do servidor do sistema, que não está disponível nesta hospedagem.</p>
+</main>
+
+<main class="wrap" id="tela-app" hidden>
+  <div class="tabs" role="tablist">
+    <button type="button" class="btn small ghost" role="tab" data-aba="simulacoes" aria-selected="true">Simulações</button>
+    <button type="button" class="btn small ghost" role="tab" data-aba="credor" data-admin hidden>Dados do credor</button>
+    <button type="button" class="btn small ghost" role="tab" data-aba="regras" data-admin hidden>Regras</button>
+    <button type="button" class="btn small ghost" role="tab" data-aba="usuarios" data-admin hidden>Usuários</button>
+    <button type="button" class="btn small ghost" role="tab" data-aba="auditoria" data-admin hidden>Registro de acessos</button>
+  </div>
+
+  <section class="card aba" id="aba-simulacoes">
+    <h2>Pesquisar</h2>
+    <form class="busca" id="form-busca">
+      <input id="q" type="search" placeholder="Número da simulação, CPF ou nome" aria-label="Número da simulação, CPF ou nome">
+      <button class="btn" type="submit">Pesquisar</button>
+      <button class="btn ghost" type="button" id="bt-todas">Mostrar todas</button>
+    </form>
+    <div class="tablewrap" style="margin-top:14px"><table class="lista">
+      <thead><tr><th>Nº</th><th>Participante</th><th>CPF</th><th>Instrumento</th><th class="r">Saldo nas chaves</th><th class="r">1ª parcela</th><th>Atualizada</th><th></th></tr></thead>
+      <tbody id="lista"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card aba" id="aba-credor" hidden>
+    <h2>Dados do credor (pré-preenchidos nos contratos)</h2>
+    <form id="form-credor" class="fields">
+      <div class="field full"><label for="cr-razaoSocial">Razão social</label><input id="cr-razaoSocial" maxlength="300"></div>
+      <div class="field"><label for="cr-cnpj">CNPJ</label><input id="cr-cnpj" maxlength="20"></div>
+      <div class="field"><label for="cr-cidadeUf">Cidade / UF da sede</label><input id="cr-cidadeUf" maxlength="120"></div>
+      <div class="field full"><label for="cr-endereco">Endereço da sede</label><input id="cr-endereco" maxlength="300"></div>
+      <div class="field"><label for="cr-representante">Representante legal</label><input id="cr-representante" maxlength="200"></div>
+      <div class="field"><label for="cr-representanteQualificacao">Qualificação do representante</label><input id="cr-representanteQualificacao" maxlength="400" placeholder="nacionalidade, estado civil, profissão, CPF"></div>
+      <div class="field"><label for="cr-representacao">Forma de representação</label><input id="cr-representacao" maxlength="300"></div>
+      <div class="field"><label for="cr-email">E-mail para notificações</label><input id="cr-email" maxlength="200"></div>
+      <div class="field full"><label for="cr-foro">Foro de eleição (comarca)</label><input id="cr-foro" maxlength="200"></div>
+      <div class="full"><button class="btn" type="submit">Salvar dados do credor</button></div>
+    </form>
+  </section>
+
+  <section class="card aba" id="aba-regras" hidden>
+    <h2>Teto de juros da confissão de dívida</h2>
+    <p class="lead">Aplica-se apenas ao instrumento de confissão de dívida, por força do art. 1º do Decreto 22.626/1933, que limita os juros ao dobro da taxa legal. Com a Lei 14.905/2024, a taxa legal do art. 406 do Código Civil passou a ser a Selic deduzida do IPCA, divulgada pelo Banco Central; revise o teto periodicamente e registre o fundamento.</p>
+    <form id="form-teto" class="fields">
+      <div class="field"><label for="t-mensal">Teto (% a.m., sem capitalização)</label><input id="t-mensal" type="number" step="0.0001" min="0.0001" max="9.99" required></div>
+      <div class="field full"><label for="t-fundamento">Fundamento / data de referência</label><textarea id="t-fundamento" maxlength="500"></textarea></div>
+      <div class="full"><button class="btn" type="submit">Salvar teto</button></div>
+    </form>
+  </section>
+
+  <section class="card aba" id="aba-usuarios" hidden>
+    <h2>Usuários</h2>
+    <div class="tablewrap"><table class="lista"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th></th></tr></thead><tbody id="usuarios"></tbody></table></div>
+    <h3 style="font-size:.95rem;margin:18px 0 8px">Novo usuário</h3>
+    <form id="form-usuario" class="fields">
+      <div class="field"><label for="u-nome">Nome</label><input id="u-nome" required maxlength="120"></div>
+      <div class="field"><label for="u-email">E-mail</label><input id="u-email" type="email" required maxlength="200"></div>
+      <div class="field"><label for="u-senha">Senha inicial (mín. 10)</label><input id="u-senha" type="password" minlength="10" required autocomplete="new-password"></div>
+      <div class="field"><label for="u-papel">Perfil</label><select id="u-papel"><option value="operador">Operador</option><option value="admin">Administrador</option></select></div>
+      <div class="full"><button class="btn" type="submit">Criar usuário</button></div>
+    </form>
+  </section>
+
+  <section class="card aba" id="aba-auditoria" hidden>
+    <h2>Registro de acessos (últimos 300)</h2>
+    <div class="scroll"><table class="lista"><thead><tr><th>Data e hora</th><th>Usuário</th><th>Ação</th><th>Alvo</th><th>IP</th></tr></thead><tbody id="auditoria"></tbody></table></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/cadastro.js"></script>
+</body>
+</html>

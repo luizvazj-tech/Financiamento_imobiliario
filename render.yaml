@@ -1,19 +1,34 @@
-# Blueprint do Render: site estático servido por CDN.
-# O build executa os testes do núcleo de cálculo; se algum falhar, a implantação é interrompida.
+# Blueprint do Render: servidor Node (simulador, cadastro e contratos) e banco Postgres.
+# O build executa os testes; se algum falhar, a implantação é interrompida.
 services:
   - type: web
-    runtime: static
-    name: simulador-financiamento-imobiliario
-    buildCommand: npm test
-    staticPublishPath: ./public
+    runtime: node
+    name: simulador-financiamento
+    plan: starter
+    region: virginia
+    buildCommand: npm ci && npm test
+    startCommand: npm start
+    healthCheckPath: /api/saude
     autoDeployTrigger: commit
-    headers:
-      - path: /*
-        name: X-Content-Type-Options
-        value: nosniff
-      - path: /*
-        name: Referrer-Policy
-        value: strict-origin-when-cross-origin
-      - path: /*
-        name: X-Frame-Options
-        value: SAMEORIGIN
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: simulador-financiamento-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_SENHA
+        sync: false
+      - key: ADMIN_NOME
+        sync: false
+
+databases:
+  - name: simulador-financiamento-db
+    plan: basic-256mb
+    region: virginia
+    databaseName: simulador
+    user: simulador

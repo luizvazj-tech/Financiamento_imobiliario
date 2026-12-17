@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrato</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/brand.css">
+<link rel="stylesheet" href="css/app.css">
+<style>
+.doc { background: #fff; color: #111; max-width: 860px; margin: 0 auto; padding: 56px 64px; border: 1px solid var(--line); border-radius: 6px; font-family: "Source Serif 4", Georgia, serif; font-size: 11.5pt; line-height: 1.6; text-align: justify; hyphens: auto; }
+.doc h1 { font-family: "Source Serif 4", Georgia, serif; font-size: 13pt; text-align: center; text-transform: uppercase; line-height: 1.35; margin-bottom: 18px; }
+.doc h2 { font-family: "Source Serif 4", Georgia, serif; font-size: 11.5pt; text-transform: uppercase; margin: 22px 0 8px; }
+.doc p { margin: 0 0 10px; }
+.doc table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: 8px 0 14px; font-family: var(--body); }
+.doc th, .doc td { border: 1px solid #999; padding: 4px 6px; text-align: left; white-space: normal; }
+.doc td.r, .doc th.r { text-align: right; white-space: nowrap; }
+.doc .qr td:first-child { width: 36%; font-weight: 600; background: #f3f3f3; }
+.doc .lacuna { background: #fff3c4; padding: 0 2px; }
+.doc .assin { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px 40px; text-align: center; font-size: 10pt; }
+.doc .assin div { border-top: 1px solid #111; padding-top: 4px; }
+.doc .nota { font-size: 9pt; color: #555; }
+.barra { max-width: 860px; margin: 0 auto 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.pendencias { max-width: 860px; margin: 0 auto 14px; }
+@media print {
+  @page { size: A4; margin: 20mm 18mm; }
+  .doc { border: 0; padding: 0; max-width: none; }
+  .doc .lacuna { background: none; }
+  .barra, .pendencias, .appbar { display: none !important; }
+  .wrap { padding: 0; }
+}
+@media (max-width: 700px) { .doc { padding: 28px 20px; } }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="in">
+    <div class="brand"><div class="mark" aria-hidden="true">R$</div><div><h1>Contrato</h1><p id="sub">Gerado a partir da simulação</p></div></div>
+    <nav class="actions"><a class="btn small" href="cadastro.html">Cadastro</a></nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="barra">
+    <div class="btns">
+      <a class="btn small ghost" id="bt-voltar" href="index.html">Voltar à simulação</a>
+    </div>
+    <div class="btns">
+      <button type="button" class="btn small ghost" id="bt-word">Baixar para Word (.doc)</button>
+      <button type="button" class="btn small" id="bt-imprimir">Imprimir / PDF</button>
+    </div>
+  </div>
+  <div class="pendencias" id="pendencias"></div>
+  <article class="doc" id="doc"><p>Carregando…</p></article>
+</main>
+<script type="module" src="js/contrato.js"></script>
+</body>
+</html>

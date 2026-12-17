@@ -24,8 +24,10 @@
       </div>
     </div>
     <nav class="actions" aria-label="Ações">
-      <button type="button" class="btn small cta" id="bt-salvar">Salvar simulação</button>
-      <button type="button" class="btn small" id="bt-abrir">Minhas simulações</button>
+      <button type="button" class="btn small cta" id="bt-cadastrar" hidden>Salvar no cadastro</button>
+      <a class="btn small" id="bt-cadastro" href="cadastro.html" hidden>Cadastro</a>
+      <button type="button" class="btn small" id="bt-salvar">Salvar no navegador</button>
+      <button type="button" class="btn small" id="bt-abrir">Salvas no navegador</button>
       <button type="button" class="btn small" id="bt-link">Copiar link</button>
       <button type="button" class="btn small" id="bt-imprimir">Imprimir / PDF</button>
       <button type="button" class="btn small" id="bt-exemplo">Restaurar exemplo</button>
@@ -35,6 +37,7 @@
 </header>
 
 <main class="wrap">
+  <div id="registro" class="registro" hidden></div>
   <div class="grid">
     <div class="stack" id="entradas">
       <section class="card" aria-labelledby="t-imovel">
@@ -66,6 +69,13 @@
       <section class="card" aria-labelledby="t-fin">
         <h2 id="t-fin"><span class="step">3</span>Financiamento pós-chaves</h2>
         <div class="fields">
+          <div class="field full"><label for="instrumento">Instrumento contratual</label>
+            <select id="instrumento">
+              <option value="compraVenda">Compra e venda com alienação fiduciária (Lei 9.514/1997)</option>
+              <option value="confissao">Confissão de dívida (Lei de Usura)</option>
+            </select>
+            <span class="hint" id="instrumento-base"></span>
+          </div>
           <div class="field"><label for="taxa">Juros (% a.m.)</label><input id="taxa" type="number" inputmode="decimal" min="0" step="0.01"><span class="hint" id="taxa-ano"></span></div>
           <div class="field"><label for="prazo">Parcelas (meses)</label><input id="prazo" type="number" inputmode="numeric" min="1" max="600" step="1"><span class="hint" id="prazo-anos"></span></div>
           <div class="field"><label for="sistema">Sistema de amortização</label>
@@ -87,6 +97,7 @@
           <button type="button" id="add-anual" class="btn ghost small">Adicionar balão anual</button>
         </div>
       </section>
+      <div id="regras-msg"></div>
     </div>
 
     <div class="stack" id="resultado" aria-live="polite"></div>
@@ -100,6 +111,60 @@
 <dialog id="dlg-salvas" aria-labelledby="t-salvas">
   <div class="hd"><h2 id="t-salvas" style="font-size:1rem">Minhas simulações</h2><button type="button" class="btn ghost small" id="dlg-fechar">Fechar</button></div>
   <div class="bd"><ul class="saved" id="lista-salvas"></ul></div>
+</dialog>
+<dialog id="dlg-cadastro" aria-labelledby="t-cad" class="largo">
+  <form method="dialog" id="form-cadastro">
+    <div class="hd"><h2 id="t-cad" style="font-size:1rem">Salvar no cadastro</h2><button type="button" class="btn ghost small" id="cad-fechar">Fechar</button></div>
+    <div class="bd">
+      <p class="lead" style="margin-top:0">Os dados pessoais ficam no servidor, com acesso restrito a usuários autenticados e registro de cada acesso (Lei 13.709/2018). Preencha apenas o necessário para a simulação e o contrato.</p>
+      <div class="fields">
+        <div class="field full"><label for="c-titulo">Identificação da simulação</label><input id="c-titulo" maxlength="160" placeholder="Ex.: Residencial X, unidade 101"></div>
+        <h3 class="full sub">Participante (empregado)</h3>
+        <div class="field full"><label for="c-nome">Nome completo *</label><input id="c-nome" required maxlength="200" autocomplete="off"></div>
+        <div class="field"><label for="c-cpf">CPF</label><input id="c-cpf" inputmode="numeric" maxlength="14" autocomplete="off"></div>
+        <div class="field"><label for="c-rg">RG</label><input id="c-rg" maxlength="30" autocomplete="off"></div>
+        <div class="field"><label for="c-rgOrgao">Órgão emissor / UF</label><input id="c-rgOrgao" maxlength="30"></div>
+        <div class="field"><label for="c-nacionalidade">Nacionalidade</label><input id="c-nacionalidade" maxlength="40" value="brasileiro(a)"></div>
+        <div class="field"><label for="c-estadoCivil">Estado civil</label>
+          <select id="c-estadoCivil"><option value="">—</option><option>solteiro(a)</option><option>casado(a)</option><option>em união estável</option><option>divorciado(a)</option><option>separado(a) judicialmente</option><option>viúvo(a)</option></select></div>
+        <div class="field"><label for="c-regimeBens">Regime de bens</label><input id="c-regimeBens" maxlength="80" placeholder="se casado(a) ou em união estável"></div>
+        <div class="field"><label for="c-profissao">Profissão / cargo</label><input id="c-profissao" maxlength="80"></div>
+        <div class="field"><label for="c-matricula">Matrícula funcional</label><input id="c-matricula" maxlength="40"></div>
+        <div class="field"><label for="c-empregador">Empregador</label><input id="c-empregador" maxlength="120" value="Econet"></div>
+        <div class="field full"><label for="c-endereco">Endereço residencial</label><input id="c-endereco" maxlength="250"></div>
+        <div class="field"><label for="c-cidadeUf">Cidade / UF</label><input id="c-cidadeUf" maxlength="80"></div>
+        <div class="field"><label for="c-cep">CEP</label><input id="c-cep" inputmode="numeric" maxlength="9"></div>
+        <div class="field"><label for="c-email">E-mail</label><input id="c-email" type="email" maxlength="200"></div>
+        <div class="field"><label for="c-telefone">Telefone</label><input id="c-telefone" maxlength="30"></div>
+        <div class="field"><label for="c-conjugeNome">Cônjuge / companheiro(a)</label><input id="c-conjugeNome" maxlength="200"></div>
+        <div class="field"><label for="c-conjugeCpf">CPF do cônjuge</label><input id="c-conjugeCpf" inputmode="numeric" maxlength="14"></div>
+        <div class="field full"><label class="check"><input type="checkbox" id="c-descontoFolha"> Autoriza desconto das parcelas em folha de pagamento (CLT, art. 462)</label></div>
+        <h3 class="full sub">Imóvel</h3>
+        <div class="field"><label for="i-empreendimento">Empreendimento</label><input id="i-empreendimento" maxlength="200"></div>
+        <div class="field"><label for="i-unidade">Unidade</label><input id="i-unidade" maxlength="60"></div>
+        <div class="field full"><label for="i-endereco">Endereço do imóvel</label><input id="i-endereco" maxlength="250"></div>
+        <div class="field"><label for="i-matricula">Matrícula do imóvel</label><input id="i-matricula" maxlength="60"></div>
+        <div class="field"><label for="i-cartorio">Cartório de Registro de Imóveis</label><input id="i-cartorio" maxlength="160"></div>
+        <div class="field"><label for="i-areaPrivativa">Área privativa (m²)</label><input id="i-areaPrivativa" maxlength="20"></div>
+        <div class="field"><label for="i-vagas">Vagas de garagem</label><input id="i-vagas" maxlength="40"></div>
+        <div class="field"><label for="i-registroIncorporacao">Registro da incorporação</label><input id="i-registroIncorporacao" maxlength="80" placeholder="Ex.: R.3 da matrícula"></div>
+        <div class="field"><label for="i-afetacao">Patrimônio de afetação</label><select id="i-afetacao"><option value="">—</option><option value="sim">Sim</option><option value="não">Não</option></select></div>
+        <div class="field full"><label for="i-descricao">Descrição complementar</label><textarea id="i-descricao" maxlength="1000"></textarea></div>
+        <h3 class="full sub">Contrato</h3>
+        <div class="field"><label for="k-vencimentoDia">Dia de vencimento</label><input id="k-vencimentoDia" inputmode="numeric" maxlength="2" placeholder="10"></div>
+        <div class="field"><label for="k-local">Local de assinatura</label><input id="k-local" maxlength="120"></div>
+        <div class="field"><label for="k-data">Data de assinatura</label><input id="k-data" maxlength="60" placeholder="Ex.: 10 de janeiro de 2027"></div>
+        <div class="field"><label for="k-valorLeilao">Valor do imóvel para leilão (R$)</label><input id="k-valorLeilao" maxlength="60"><span class="hint">Compra e venda: Lei 9.514/1997, art. 24, VI</span></div>
+        <div class="field"><label for="k-carencia">Carência para intimação (dias)</label><input id="k-carencia" maxlength="10" placeholder="30"></div>
+        <div class="field"><label for="k-penaDistrato">Pena no distrato (% das quantias pagas)</label><input id="k-penaDistrato" maxlength="40" placeholder="até 25% (50% com afetação)"><span class="hint">Lei 4.591/1964, art. 67-A</span></div>
+        <div class="field"><label for="k-parcelasVencimento">Parcelas em atraso para vencimento antecipado</label><input id="k-parcelasVencimento" maxlength="10" placeholder="3"><span class="hint">Confissão de dívida</span></div>
+        <div class="field full"><label for="k-garantia">Garantia (confissão de dívida)</label><textarea id="k-garantia" maxlength="2000" placeholder="Descreva a garantia ou declare que não há"></textarea></div>
+        <div class="field full"><label for="k-observacoes">Observações / condições especiais</label><textarea id="k-observacoes" maxlength="2000"></textarea></div>
+      </div>
+      <div class="alert" id="cad-erro" hidden style="margin-top:12px"></div>
+    </div>
+    <div class="ft"><button type="submit" class="btn" id="cad-salvar">Salvar</button></div>
+  </form>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 
